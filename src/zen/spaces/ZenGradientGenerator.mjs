@@ -22,10 +22,23 @@ const kOverlayMaxAlpha = 0.9;
 const kOverlayStrips = 64;
 const kOverlayAngle = 180;
 const kOverlayReferenceAspect = 16 / 10;
+const kDarkUnderlay = Object.freeze([19, 19, 19]);
+const kLightUnderlay = Object.freeze([255, 255, 255]);
 const kCustomGradientAngle = -30;
 const kTextures = ["none", "grain", "sand", "denim", "tweed"];
 const kDefaultTexture = "grain";
 const kGrainDefault = 10 / 16;
+
+const kBlankWindowColors = {
+  dark: [
+    [9, 9, 29],
+    [21, 9, 28],
+  ],
+  light: [
+    [224, 224, 238],
+    [248, 233, 228],
+  ],
+};
 
 function toLinear(c) {
   const a = Math.abs(c);
@@ -176,6 +189,8 @@ export class nsZenThemePicker extends nsZenMultiWindowFeature {
 
   #colorPage = 0;
   #gradientsCache = new Map();
+  #mediaQueries = new Map();
+  #isPrivateWindow = null;
   #nativeAccentColorCache = null;
 
   constructor() {
@@ -185,6 +200,12 @@ export class nsZenThemePicker extends nsZenMultiWindowFeature {
       !gZenWorkspaces.shouldHaveWorkspaces ||
       gZenWorkspaces.privateWindowOrDisabled
     ) {
+      if (
+        gZenWorkspaces.shouldHaveWorkspaces &&
+        !gZenWorkspaces.isPrivateWindow
+      ) {
+        this.#initBlankWindowTheme();
+      }
       return;
     }
     this.promiseInitialized = new Promise(resolve => {
@@ -267,8 +288,63 @@ export class nsZenThemePicker extends nsZenMultiWindowFeature {
     Services.obs.notifyObservers(null, "zen-theme-change");
   }
 
+  #initBlankWindowTheme() {
+    const apply = () => this.#applyBlankWindowTheme();
+    XPCOMUtils.defineLazyPreferenceGetter(
+      this,
+      "windowSchemeType",
+      "zen.view.window.scheme",
+      2,
+      apply
+    );
+    window
+      .matchMedia("(prefers-color-scheme: dark)")
+      .addEventListener("change", apply);
+    apply();
+  }
+
+  #applyBlankWindowTheme() {
+    const palette = kBlankWindowColors[this.isDarkMode ? "dark" : "light"];
+    const colors = palette.map((c, index) => ({
+      c,
+      isCustom: false,
+      algorithm: "",
+      isPrimary: index === 0,
+      lightness: Math.round((Math.max(...palette[0]) / 255) * 100),
+      type: EXPLICIT_LIGHTNESS_TYPE,
+    }));
+    this.currentOpacity = lazy.MAX_OPACITY;
+    const dominantColor = this.getMostDominantColor(colors);
+    const isDarkMode = this.shouldBeDarkMode(dominantColor);
+    lazy.browserBackgroundElement.style.setProperty(
+      "--zen-main-browser-background",
+      this.getGradient(colors)
+    );
+    lazy.toolbarBackgroundElement.style.setProperty(
+      "--zen-main-browser-background-toolbar",
+      this.getGradient(colors, true)
+    );
+    const root = document.documentElement;
+    const styles = {
+      "--zen-primary-color": this.getAccentColorForUI(
+        dominantColor,
+        isDarkMode
+      ),
+      ...this.toolbarTextStyles(dominantColor, isDarkMode),
+      "--toolbar-color-scheme": isDarkMode ? "dark" : "light",
+    };
+    for (const [property, value] of Object.entries(styles)) {
+      root.style.setProperty(property, value, "important");
+    }
+  }
+
+  get isPrivateWindow() {
+    this.#isPrivateWindow ??= PrivateBrowsingUtils.isWindowPrivate(window);
+    return this.#isPrivateWindow;
+  }
+
   get isDarkMode() {
-    if (PrivateBrowsingUtils.isWindowPrivate(window)) {
+    if (this.isPrivateWindow) {
       return true;
     }
     switch (this.windowSchemeType) {
@@ -278,7 +354,7 @@ export class nsZenThemePicker extends nsZenMultiWindowFeature {
         return false;
       default:
     }
-    return window.matchMedia("(prefers-color-scheme: dark)").matches;
+    return this.#mediaQuery("(prefers-color-scheme: dark)").matches;
   }
 
   get colorHarmonies() {
@@ -1409,14 +1485,23 @@ export class nsZenThemePicker extends nsZenMultiWindowFeature {
     return `rgba(${baseColor[0]}, ${baseColor[1]}, ${baseColor[2]}, ${baseColor[3]})`;
   }
 
+  #mediaQuery(query) {
+    let list = this.#mediaQueries.get(query);
+    if (!list) {
+      list = window.matchMedia(query);
+      this.#mediaQueries.set(query, list);
+    }
+    return list;
+  }
+
   get isMica() {
-    return window.matchMedia("(-moz-windows-mica)").matches;
+    return this.#mediaQuery("(-moz-windows-mica)").matches;
   }
 
   get canBeTransparent() {
     return (
       this.isMica ||
-      window.matchMedia(
+      this.#mediaQuery(
         '(-moz-platform: macos) or ((-moz-platform: linux) and -moz-pref("zen.widget.linux.transparency"))'
       ).matches
     );
@@ -1458,7 +1543,7 @@ export class nsZenThemePicker extends nsZenMultiWindowFeature {
   }
 
   get underlay() {
-    return this.isDarkMode ? [19, 19, 19] : [255, 255, 255];
+    return this.isDarkMode ? kDarkUnderlay : kLightUnderlay;
   }
 
   // Composites an [r, g, b] colour over the underlay at the current layer
@@ -1923,6 +2008,10 @@ export class nsZenThemePicker extends nsZenMultiWindowFeature {
 
       if (browser.closing) {
         return;
+      }
+
+      if (theme === null) {
+        browser.gZenThemePicker.invalidateGradientCache(uuid);
       }
 
       // Only rebuild for the workspace the window shows, or the one its

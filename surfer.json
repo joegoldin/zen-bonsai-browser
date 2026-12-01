@@ -5,10 +5,10 @@
   "binaryName": "zen",
   "version": {
     "product": "firefox",
-    "version": "160.0",
+    "version": "161.0.1",
     "source": {
-      "url": "https://archive.mozilla.org/pub/firefox/releases/160.0/source/firefox-160.0.source.tar.xz",
-      "hash": "sha512-kgmmLeHug/4FdQt3pDnciSgOv3OLUlfYSvGh+vL0u/UFVY/qwSbnEDPI3hpIJlcXwDQa9OhVE05Z0bS1ud2CDw=="
+      "url": "https://archive.mozilla.org/pub/firefox/releases/161.0.1/source/firefox-161.0.1.source.tar.xz",
+      "hash": "sha512-wL7xwnhNK3Nd1pkUZBDbCiNqDOjXrj2me77SO1E0VP0IxDVM6cZ5EBQWRhs/w4f8XaPy1/m3pIWZUCXDkeUI5w=="
     }
   },
   "buildOptions": {
@@ -22,7 +22,7 @@
       "brandShortName": "Zen Bonsai",
       "brandFullName": "Zen Bonsai",
       "release": {
-        "displayVersion": "1.25t-bonsai.4",
+        "displayVersion": "1.26t-bonsai.1",
         "github": {
           "repo": "joegoldin/zen-bonsai-browser"
         },
@@ -42,7 +42,7 @@
       "brandShortName": "Twilight",
       "brandFullName": "Zen Twilight",
       "release": {
-        "displayVersion": "1.25t",
+        "displayVersion": "1.26t",
         "github": {
           "repo": "joegoldin/zen-bonsai-browser"
         }

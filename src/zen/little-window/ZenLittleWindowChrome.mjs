@@ -7,6 +7,10 @@ import { nsZenDOMOperatedFeature } from "chrome://browser/content/zen-components
 const lazy = {};
 
 ChromeUtils.defineESModuleGetters(lazy, {
+  DownloadUtils: "resource://gre/modules/DownloadUtils.sys.mjs",
+  blockedText: "moz-src:///zen/library/ZenLibraryUtils.sys.mjs",
+  downloadString: "moz-src:///zen/library/ZenLibraryUtils.sys.mjs",
+  isBlocked: "moz-src:///zen/library/ZenLibraryUtils.sys.mjs",
   ShortcutUtils: "resource://gre/modules/ShortcutUtils.sys.mjs",
   ZenLittleWindow:
     "resource:///modules/zen/littlewindow/ZenLittleWindow.sys.mjs",
@@ -18,12 +22,23 @@ ChromeUtils.defineLazyGetter(
   () => new Localization(["browser/zen-workspaces.ftl"], true)
 );
 
+ChromeUtils.defineLazyGetter(lazy, "graphemes", () => new Intl.Segmenter());
+
 const DEFAULT_CONTAINER_L10N_ID = "zen-workspace-default-profile";
 const INTRO_DISMISSED_PREF = "zen.little-window.intro-dismissed";
 const URLBAR_ONLY_ATTRIBUTE = "zen-little-window-urlbar-only";
 const URLBAR_NAVIGATION_TOPIC = "urlbar-user-start-navigation";
 const URLBAR_ONLY_WIDTH_PROPERTY = "--zen-little-window-urlbar-width";
 const URLBAR_ONLY_HEIGHT_PROPERTY = "--zen-little-window-urlbar-height";
+
+const UNSUPPORTED_COMMANDS = [
+  "cmd_CustomizeToolbars",
+  "cmd_zenCompactModeToggle",
+  "cmd_toggleCompactModeIgnoreHover",
+  "cmd_zenCompactModeShowSidebar",
+  "cmd_zenToggleSidebar",
+  "cmd_zenToggleTabsOnRight",
+];
 
 class nsZenLittleWindow extends nsZenDOMOperatedFeature {
   #userContextId = 0;
@@ -32,9 +47,13 @@ class nsZenLittleWindow extends nsZenDOMOperatedFeature {
   #urlbarOnly = false;
   #urlbarOnlyObserver = null;
   #isWaitingToShow = false;
+  #isActive = false;
+  #sizeToRemember = null;
+  #shownHeight = 0;
   #isWatchingUrlbar = false;
   #isNavigating = false;
   #urlbarOnlyProgressListener = null;
+  #urlbarBlurListener = event => this.#onUrlbarBlur(event);
 
   constructor() {
     super();
@@ -45,6 +64,15 @@ class nsZenLittleWindow extends nsZenDOMOperatedFeature {
     if (typeof window._zenStartupUnsyncedUserContextId == "number") {
       this.#userContextId = window._zenStartupUnsyncedUserContextId;
     }
+    window.addEventListener("unload", () => this.#returnToPreviousApp(), {
+      once: true,
+    });
+    window.addEventListener("activate", () => {
+      this.#isActive = true;
+    });
+    window.addEventListener("deactivate", () =>
+      setTimeout(() => this.#onDeactivated(), 0)
+    );
     if (document.documentElement.hasAttribute(URLBAR_ONLY_ATTRIBUTE)) {
       this.#urlbarOnly = true;
       this.#baseWindow.visibility = false;
@@ -65,13 +93,20 @@ class nsZenLittleWindow extends nsZenDOMOperatedFeature {
   }
 
   init() {
-    this.#buildBackButton();
+    for (const id of UNSUPPORTED_COMMANDS) {
+      document.getElementById(id)?.setAttribute("disabled", "true");
+    }
     this.#buildOpenInSpace();
+    this.#openInSpaceInsteadOfFullscreen();
     this.#buildContainerPill();
     this.#buildUrlbarCloseButton();
     if (this.#urlbarOnly) {
       this.#initUrlbarOnly();
     }
+
+    this.#watchDownloads();
+    this.#rememberSize();
+    this.#nameWindow();
 
     // The space the page would go to can change while this window is in the
     // background.
@@ -88,6 +123,173 @@ class nsZenLittleWindow extends nsZenDOMOperatedFeature {
         this.#maybeShowIntro();
       }
     });
+  }
+
+  async #watchDownloads() {
+    const list = await window.Downloads.getList(window.Downloads.ALL);
+    if (window.closed) {
+      return;
+    }
+    const cards = new Map();
+    let isListening = false;
+    const view = {
+      onDownloadAdded: download => {
+        if (isListening && this.#isOwnDownload(download)) {
+          cards.set(download, this.#showDownload(download));
+        }
+      },
+      onDownloadChanged: download => {
+        const card = cards.get(download);
+        if (card) {
+          this.#updateDownload(card, download);
+        }
+      },
+      onDownloadRemoved: download => {
+        cards.get(download)?.remove();
+        cards.delete(download);
+      },
+    };
+    window.addEventListener("unload", () => list.removeView(view), {
+      once: true,
+    });
+    await list.addView(view);
+    isListening = true;
+  }
+
+  #isOwnDownload(download) {
+    const context = BrowsingContext.get(download.source.browsingContextId);
+    return context?.topChromeWindow == window;
+  }
+
+  #showDownload(download) {
+    let container = document.getElementById("zen-little-window-downloads");
+    if (!container) {
+      container = document.createXULElement("hbox");
+      container.id = "zen-little-window-downloads";
+      document.getElementById("tabbrowser-tabbox").append(container);
+    }
+    const fileName = PathUtils.filename(download.target.path);
+    const card = window.MozXULElement.parseXULToFragment(`
+      <hbox class="zen-little-window-download" align="center" role="button" tabindex="0">
+        <hbox class="zen-little-window-download-progress" align="center" pack="center">
+          <image class="zen-little-window-download-icon" />
+        </hbox>
+        <vbox flex="1">
+          <label class="zen-little-window-download-name" crop="center" />
+          <label class="zen-little-window-download-status" crop="end" />
+          <label class="zen-little-window-download-source" crop="end" />
+        </vbox>
+        <toolbarbutton class="zen-little-window-download-close close-icon"
+                       data-l10n-id="urlbar-search-mode-indicator-close" />
+      </hbox>
+    `).firstElementChild;
+    card.querySelector("image").src = `moz-icon://${fileName}?size=32`;
+    card.querySelector(".zen-little-window-download-name").value = fileName;
+    const source = card.querySelector(".zen-little-window-download-source");
+    try {
+      document.l10n.setAttributes(source, "zen-little-window-download-source", {
+        host: Services.io.newURI(download.source.url).displayHost,
+      });
+    } catch {
+      source.hidden = true;
+    }
+    this.#updateDownload(card, download);
+    const closeButton = card.querySelector(".zen-little-window-download-close");
+    closeButton.addEventListener("command", () => {
+      if (!download.stopped) {
+        download
+          .cancel()
+          .then(() => download.removePartialData())
+          .catch(console.error);
+      }
+      card.remove();
+    });
+    this.#onActivate(card, event => {
+      if (!closeButton.contains(event.target) && download.succeeded) {
+        download.showContainingDirectory();
+      }
+    });
+    container.append(card);
+    return card;
+  }
+
+  #updateDownload(card, download) {
+    const isDownloading = !download.stopped;
+    card.toggleAttribute("done", download.succeeded);
+    card.toggleAttribute("downloading", isDownloading);
+    const statusLabel = card.querySelector(
+      ".zen-little-window-download-status"
+    );
+    const hasFailed = download.stopped && !download.succeeded;
+    card.toggleAttribute("failed", hasFailed);
+    if (hasFailed) {
+      statusLabel.value = this.#failureText(download);
+    }
+    if (!isDownloading) {
+      return;
+    }
+    card.style.setProperty(
+      "--zen-little-window-download-progress",
+      `${download.hasProgress ? download.progress : 0}%`
+    );
+    const [statusText, secondsLeft] = lazy.DownloadUtils.getDownloadStatus(
+      download.currentBytes,
+      download.hasProgress ? download.totalBytes : -1,
+      download.speed,
+      card._secondsLeft
+    );
+    card._secondsLeft = secondsLeft;
+    statusLabel.value = statusText;
+  }
+
+  #failureText(download) {
+    if (lazy.isBlocked(download)) {
+      return lazy.blockedText(download);
+    }
+    if (download.error?.becauseBlockedByParentalControls) {
+      return lazy.downloadString("downloads-state-blocked-parental-controls");
+    }
+    return lazy.downloadString(
+      download.canceled ? "downloads-state-canceled" : "downloads-state-failed"
+    );
+  }
+
+  async #nameWindow() {
+    const windowName = await document.l10n.formatValue(
+      "zen-little-window-title"
+    );
+    if (window.closed) {
+      return;
+    }
+    const getTitle = gBrowser.getWindowTitleForBrowser.bind(gBrowser);
+    gBrowser.getWindowTitleForBrowser = browser => {
+      const brand = document.getElementById("mainWindowTitle")?.textContent;
+      const parts = getTitle(browser)
+        .split(" — ")
+        .filter(part => part && part != brand);
+      return [...parts, windowName].join(" — ");
+    };
+    gBrowser.updateTitlebar();
+  }
+
+  #rememberSize() {
+    window.addEventListener("resize", () => {
+      if (!this.#urlbarOnly && window.windowState == window.STATE_NORMAL) {
+        this.#sizeToRemember = {
+          width: window.innerWidth,
+          height: window.innerHeight,
+        };
+      }
+    });
+    window.addEventListener(
+      "unload",
+      () => {
+        if (this.#sizeToRemember) {
+          lazy.ZenLittleWindow.rememberWindowSize(this.#sizeToRemember);
+        }
+      },
+      { once: true }
+    );
   }
 
   #maybeShowIntro() {
@@ -208,7 +410,9 @@ class nsZenLittleWindow extends nsZenDOMOperatedFeature {
         return;
       }
       gBrowser.addTabsProgressListener(this.#urlbarOnlyProgressListener);
+      this.#keepResultsOpenWhileNavigating();
       gURLBar.controller.addListener(this);
+      gURLBar.inputField.addEventListener("blur", this.#urlbarBlurListener);
     });
   }
 
@@ -222,9 +426,42 @@ class nsZenLittleWindow extends nsZenDOMOperatedFeature {
   }
 
   onViewClose() {
-    if (!this.#urlbarOnly || this.#isNavigating) {
+    this.#closeUnlessNavigating();
+  }
+
+  #onUrlbarBlur(aEvent) {
+    if (
+      !gURLBar.contains(aEvent.relatedTarget) &&
+      !Services.prefs.getBoolPref("ui.popup.disable_autohide", false)
+    ) {
+      this.#closeUnlessNavigating();
+    }
+  }
+
+  #returnToPreviousApp() {
+    if (
+      window._zenReturnsToPreviousApplication &&
+      (this.#isActive || Services.focus.activeWindow == window)
+    ) {
+      delete window._zenReturnsToPreviousApplication;
+      // eslint-disable-next-line mozilla/valid-services
+      Services.zen.returnToPreviousApplication();
+    }
+  }
+
+  #onDeactivated() {
+    this.#isActive = false;
+    const active = Services.focus.activeWindow;
+    if (active && active != window) {
+      delete window._zenReturnsToPreviousApplication;
+    }
+  }
+
+  #closeUnlessNavigating() {
+    if (!this.#urlbarOnly || this.#isNavigating || this.#isWaitingToShow) {
       return;
     }
+    this.#returnToPreviousApp();
     this.#baseWindow.visibility = false;
     setTimeout(() => {
       if (window.closed) {
@@ -245,6 +482,10 @@ class nsZenLittleWindow extends nsZenDOMOperatedFeature {
     this.#isWatchingUrlbar = false;
     Services.obs.removeObserver(this, URLBAR_NAVIGATION_TOPIC);
     window.gURLBar?.controller.removeListener(this);
+    window.gURLBar?.inputField.removeEventListener(
+      "blur",
+      this.#urlbarBlurListener
+    );
   }
 
   async #showWithUrlbarReady() {
@@ -262,6 +503,7 @@ class nsZenLittleWindow extends nsZenDOMOperatedFeature {
       return;
     }
     const height = this.#fitToUrlbar() ?? window.outerHeight;
+    this.#shownHeight = height;
     const { availLeft, availTop, availWidth, availHeight } = window.screen;
     window.moveTo(
       Math.round(availLeft + (availWidth - window.outerWidth) / 2),
@@ -334,17 +576,57 @@ class nsZenLittleWindow extends nsZenDOMOperatedFeature {
     return height;
   }
 
+  #keepResultsOpenWhileNavigating() {
+    const { view } = gURLBar;
+    const closeView = view.close;
+    view.close = (...args) => {
+      if (!this.#urlbarOnly || !this.#isNavigating) {
+        closeView.apply(view, args);
+      }
+    };
+  }
+
+  #replaceWithRegularWindow(aURI) {
+    gBrowser.removeTabsProgressListener(this.#urlbarOnlyProgressListener);
+    this.#urlbarOnlyProgressListener = null;
+    gBrowser.selectedBrowser.stop();
+    const win = lazy.ZenLittleWindow.open({
+      openerWindow: window,
+      url: aURI.spec,
+      atPointer: false,
+    });
+    win._zenReturnsToPreviousApplication =
+      window._zenReturnsToPreviousApplication;
+    delete window._zenReturnsToPreviousApplication;
+    win.addEventListener(
+      "MozBeforeInitialXULLayout",
+      () => win.gZenStartup.promiseInitialized.then(() => window.close()),
+      { once: true }
+    );
+  }
+
   #maybeLeaveUrlbarOnly(aURI) {
     if (!this.#urlbarOnly || !aURI || window.isBlankPageURL(aURI.spec)) {
+      return;
+    }
+    if (
+      Services.prefs.getBoolPref(
+        "zen.little-window.urlbar-opens-new-window",
+        false
+      )
+    ) {
+      this.#replaceWithRegularWindow(aURI);
       return;
     }
     this.#urlbarOnly = false;
     this.#urlbarOnlyObserver.disconnect();
     this.#urlbarOnlyObserver = null;
     this.#stopWatchingUrlbar();
+    gURLBar.view.close();
     gBrowser.removeTabsProgressListener(this.#urlbarOnlyProgressListener);
     this.#urlbarOnlyProgressListener = null;
     const root = document.documentElement;
+    root.setAttribute("zen-little-window-expanding", "true");
     root.removeAttribute(URLBAR_ONLY_ATTRIBUTE);
     root.style.removeProperty(URLBAR_ONLY_WIDTH_PROPERTY);
     root.style.removeProperty(URLBAR_ONLY_HEIGHT_PROPERTY);
@@ -359,31 +641,20 @@ class nsZenLittleWindow extends nsZenDOMOperatedFeature {
         availLeft + availWidth - width
       );
       const y = clamp(
-        window.screenY,
+        window.screenY - Math.round((height - this.#shownHeight) / 2),
         availTop,
         availTop + availHeight - height
       );
       window.resizeTo(width, height);
       window.moveTo(x, y);
+      this.#limitsApplied().then(() =>
+        root.removeAttribute("zen-little-window-expanding")
+      );
       this.#maybeShowIntro();
     });
   }
 
   // Mark: open in space
-
-  // Only there while there is a page to go back to: the command it runs is
-  // disabled otherwise, and the stylesheet hides a disabled one.
-  #buildBackButton() {
-    document.getElementById("nav-bar-customization-target").before(
-      window.MozXULElement.parseXULToFragment(`
-        <toolbarbutton id="zen-little-window-back"
-                       class="toolbarbutton-1 chromeclass-toolbar-additional"
-                       data-l10n-id="toolbar-button-back-3"
-                       tooltip="back-button-tooltip"
-                       command="Browser:Back" />
-      `)
-    );
-  }
 
   // Closes the open URL bar, which for a window that is only its URL bar is
   // the window.
@@ -409,6 +680,19 @@ class nsZenLittleWindow extends nsZenDOMOperatedFeature {
       }
     );
     document.querySelector("#urlbar .urlbar-input-container").append(fragment);
+  }
+
+  #openInSpaceInsteadOfFullscreen() {
+    if (AppConstants.platform != "macosx") {
+      return;
+    }
+    window.addEventListener("ZenWindowWillZoom", event => {
+      // eslint-disable-next-line mozilla/valid-services
+      if (!window.fullScreen && Services.zen.isActiveSpaceFullScreen()) {
+        event.preventDefault();
+        this.openInSpace();
+      }
+    });
   }
 
   #buildOpenInSpace() {
@@ -446,9 +730,10 @@ class nsZenLittleWindow extends nsZenDOMOperatedFeature {
     // platform puts them on the left.
     const target = document.getElementById("nav-bar-customization-target");
     if (gZenVerticalTabsManager.isWindowsStyledButtons) {
-      (document.getElementById("zen-little-window-back") ?? target).before(
-        fragment
-      );
+      const spaces = fragment.querySelector("#zen-little-window-spaces-button");
+      popup.setAttribute("position", "bottomleft topleft");
+      spaces.parentElement.prepend(spaces);
+      target.before(fragment);
     } else {
       target.after(fragment);
     }
@@ -477,13 +762,40 @@ class nsZenLittleWindow extends nsZenDOMOperatedFeature {
     }
   }
 
+  /**
+   * Shortens a space's name to fit the button, dropping its middle so both
+   * ends stay readable. Segmented by grapheme so an emoji is never cut apart.
+   *
+   * @param {string} aName The space's full name.
+   * @returns {string} The name, at most 12 long.
+   */
+  #shortenSpaceName(aName) {
+    let units;
+    try {
+      units = [...lazy.graphemes.segment(aName)].map(part => part.segment);
+    } catch {
+      units = Array.from(aName);
+    }
+    if (units.length <= 12) {
+      return aName;
+    }
+    const kept = 12 - 1;
+    const head = Math.ceil(kept / 2);
+    return (
+      units.slice(0, head).join("") +
+      "\u2026" +
+      units.slice(units.length - (kept - head)).join("")
+    );
+  }
+
   #updateOpenLabel() {
     const { active } = lazy.ZenLittleWindow.getSpaces();
+    this.#openLabel.title = active?.name ?? "";
     if (active) {
       document.l10n.setAttributes(
         this.#openLabel,
         "zen-little-window-open-in-space",
-        { space: active.name }
+        { space: this.#shortenSpaceName(active.name) }
       );
     } else {
       document.l10n.setAttributes(
@@ -532,6 +844,7 @@ class nsZenLittleWindow extends nsZenDOMOperatedFeature {
       isContextMenu: true,
       excludeUserContextId: this.#currentUserContextId,
       showDefaultTab: true,
+      showAddContainer: false,
     });
     const defaultItem = aEvent.target.querySelector('[data-usercontextid="0"]');
     if (defaultItem) {
