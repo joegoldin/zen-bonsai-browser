@@ -5,10 +5,8 @@
     nixpkgs.url = "github:nixos/nixpkgs/nixos-26.05";
     # Build inputs configure is strict about, where nixos-26.05 lags: cbindgen
     # below 0.29.4, and nss below the version Firefox bundles (configure wants
-    # system nss >= security/nss/lib/nss/nss.h, 3.132 on Firefox 160), and — on
-    # macOS — an Apple SDK below 26.5. Pinned to the NSS 3.132 update so the
-    # browser's required version is available without moving the base pin. The SDK is
-    # not a matter of waiting: nixpkgs bumped apple-sdk_26 to 26.5 in a81408d1
+    # system nss >= security/nss/lib/nss/nss.h), and — on macOS — an Apple SDK
+    # below 26.5. nixpkgs bumped apple-sdk_26 to 26.5 in a81408d1
     # (2026-05-17), after the 26.05 branch-off, and never backported it, so both
     # nixos-26.05 and nixpkgs-26.05-darwin are stuck at 26.4 for the life of
     # the release.
@@ -49,7 +47,15 @@
           overlays = [
             (final: _prev: {
               inherit (nixpkgs-newer.legacyPackages.${system}) rust-cbindgen;
-              nss_latest = final.callPackage "${nixpkgs-newer}/pkgs/development/libraries/nss/latest.nix" { };
+              nss_latest = final.callPackage (import "${nixpkgs-newer}/pkgs/development/libraries/nss/generic.nix"
+                {
+                  # Firefox 161 requires 3.133; keep building against the base sqlite.
+                  version = "3.133";
+                  hash = "sha256-WPKNBJvMhoiMbs75qNkzhni57LBEuDamEuQ20HYh75I=";
+                  filename = "latest.nix";
+                  versionRegex = "NSS_(\\d+)_(\\d+)(?:_(\\d+))?_RTM";
+                }
+              ) { };
             })
           ];
         };
