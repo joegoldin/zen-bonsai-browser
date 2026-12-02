@@ -121,10 +121,9 @@ applies to a fresh Firefox checkout.
 
 ## Verification
 
-Pushing the sync branch runs lint on garnix, which is also where a patch that
-merged cleanly but no longer applies shows up, since linting needs the import
-to have succeeded first. The mochitests are yours to run, before the merge
-reaches `dev`:
+Run lint against an imported Firefox tree and run the mochitests before merging
+the sync branch into `dev`. Do not wait for Garnix checks. Hydra builds the Nix
+package from `dev`; it does not validate the sync PR or gate the release:
 
 ```bash
 devenv shell -- bash -c 'npm test -- tab-tree --headless'
@@ -153,8 +152,8 @@ ENOENT, and be missing links for new files, which then go unlinted silently.
 
 ## Distribution
 
-Two pipelines with no overlap. garnix builds the Nix flake and feeds the binary
-cache. GitHub's runners produce every conventional artifact.
+Hydra builds the Nix flake on erdtree. GitHub's runners produce the portable
+release artifacts and are separate from Hydra.
 
 The split falls out of one constraint. A Nix build hard-codes store paths into
 the ELF:
@@ -170,11 +169,7 @@ means patchelfing the interpreter, rewriting RPATH to `$ORIGIN`, and vendoring
 libraries by hand. The GitHub Linux build already produces a conventional,
 relocatable tree, so deb and rpm come from there instead.
 
-`garnix.yaml` names an `x86_64-linux` attribute explicitly. The only registered
-aarch64 builder is a 2-core box running `maxJobs = 1`, so a Firefox build there
-would grind for days. CI stays away from aarch64; the flake still declares it
-so that platform can build locally.
-
-The per-repo garnix build timeout defaults to 1 h and a Firefox build runs
-several hours, so it needs raising on the Configure page. `maxSilent` in
-`nix/package.nix` is Nix's silence timer, a different limit that does not help.
+`.hydra/jobsets.json` tracks `dev` and `hydraJobs.browser` builds the existing
+`x86_64-linux` package. The Hydra project is registered from the dotfiles repo.
+The flake still exposes other systems for local builds; neither ARM nor macOS
+is scheduled by this Hydra jobset.

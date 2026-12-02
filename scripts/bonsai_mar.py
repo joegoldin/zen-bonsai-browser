@@ -23,8 +23,9 @@ CERTIFICATE = ROOT / "build/signing/public_key.der"
 NICKNAME = "bonsai-mar"
 BUNDLE_SCHEMA = "zen-bonsai-update-bundle-v1"
 TARGETS = {
-    "linux": ("Linux_x86_64-gcc3",),
-    "windows": ("WINNT_x86_64-msvc", "WINNT_x86_64-msvc-x64"),
+    "linux": ("x86_64", ("Linux_x86_64-gcc3",)),
+    "windows": ("x86_64", ("WINNT_x86_64-msvc", "WINNT_x86_64-msvc-x64")),
+    "macos": ("aarch64", ("Darwin_aarch64-gcc3",)),
 }
 
 
@@ -227,7 +228,7 @@ def build_bundle(signmar, artifacts, output, channel, version, certificate=CERTI
             "mar_files": [],
             "xml_files": [],
         }
-        for platform, aliases in TARGETS.items():
+        for platform, (architecture, aliases) in TARGETS.items():
             inputs = {}
             for suffix in ("mar", "application.ini", "platform.ini"):
                 path = artifacts / f"{platform}.{suffix}"
@@ -266,7 +267,7 @@ def build_bundle(signmar, artifacts, output, channel, version, certificate=CERTI
             with snapshot.open("rb") as stream:
                 digest = hashlib.file_digest(stream, "sha512").hexdigest()
             relative_mar = (
-                Path("releases") / version / f"{platform}-x86_64" / f"{digest}.mar"
+                Path("releases") / version / f"{platform}-{architecture}" / f"{digest}.mar"
             )
             destination = staged / relative_mar
             destination.parent.mkdir(parents=True, exist_ok=True)
@@ -311,8 +312,7 @@ def build_bundle(signmar, artifacts, output, channel, version, certificate=CERTI
                     stream, "sha512"
                 ).hexdigest()
         (staged / "release.json").write_text(json.dumps(index, indent=2) + "\n")
-        # No platform's metadata becomes available until both signatures and
-        # both sets of build metadata have passed their checks.
+        # Do not expose metadata until every signature and build has passed.
         staged.rename(output)
 
 
@@ -336,25 +336,28 @@ def bundle_contents(bundle, channel, version):
         raise MarError("Invalid update bundle file lists")
     expected_xml = {
         f"updates/browser/{alias}/{channel}/update.xml"
-        for aliases in TARGETS.values()
+        for _, aliases in TARGETS.values()
         for alias in aliases
     }
     if (
-        len(archives) != 2
-        or len(manifests) != 3
+        len(archives) != len(TARGETS)
+        or len(manifests) != len(expected_xml)
         or not all(isinstance(path, str) for path in archives + manifests)
     ):
         raise MarError(
-            "The update bundle must contain both platforms and all three manifests"
+            "The update bundle must contain all supported platforms and manifests"
         )
     if set(manifests) != expected_xml or set(hashes) != set(archives + manifests):
         raise MarError("Unexpected update bundle paths")
-    for platform in TARGETS:
+    platform_archives = {}
+    for platform, (architecture, _) in TARGETS.items():
         pattern = (
-            rf"releases/{re.escape(version)}/{platform}-x86_64/[0-9a-f]{{128}}\.mar"
+            rf"releases/{re.escape(version)}/{platform}-{architecture}/[0-9a-f]{{128}}\.mar"
         )
-        if sum(bool(re.fullmatch(pattern, path)) for path in archives) != 1:
+        matches = [path for path in archives if re.fullmatch(pattern, path)]
+        if len(matches) != 1:
             raise MarError("Unexpected update archive path")
+        platform_archives[platform] = matches[0]
     for relative in archives + manifests:
         path = bundle / relative
         if path.is_symlink() or not path.resolve(strict=True).is_relative_to(
@@ -367,8 +370,8 @@ def bundle_contents(bundle, channel, version):
             raise MarError("Update bundle file hash mismatch")
         if relative in archives and path.stem != actual:
             raise MarError("Immutable MAR filename does not match its hash")
-    for platform, aliases in TARGETS.items():
-        archive = next(path for path in archives if f"/{platform}-x86_64/" in path)
+    for platform, (_, aliases) in TARGETS.items():
+        archive = platform_archives[platform]
         for alias in aliases:
             try:
                 root = ET.parse(

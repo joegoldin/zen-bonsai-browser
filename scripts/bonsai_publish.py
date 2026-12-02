@@ -94,7 +94,7 @@ def publish(
             f"sha512={index['sha512'][relative]}",
         )
 
-    # Never advertise either platform until both immutable archives are served
+    # Never advertise an update until all immutable archives are served
     # intact through the real HTTPS hostname (not just accepted by the S3 API).
     for relative in index["mar_files"]:
         upload(
