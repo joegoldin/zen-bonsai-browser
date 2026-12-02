@@ -51,6 +51,36 @@ add_task(async function test_tree_appearance() {
       () => tint().includes("defaultFavicon"),
       "child uses the root icon"
     );
+    const twisty = parent.querySelector(".zen-tree-twisty");
+    EventUtils.synthesizeMouseAtCenter(twisty, { type: "mousemove" });
+    await TestUtils.waitForCondition(
+      () => getComputedStyle(twisty).pointerEvents === "auto",
+      "hover exposes the tinted parent's twisty"
+    );
+    EventUtils.synthesizeMouseAtCenter(twisty, {});
+    Assert.ok(
+      child.hasAttribute("zen-tree-hidden"),
+      "twisty collapses tinted tree"
+    );
+    EventUtils.synthesizeMouseAtCenter(twisty, {});
+    Assert.ok(
+      !child.hasAttribute("zen-tree-hidden"),
+      "twisty reopens tinted tree"
+    );
+    await SpecialPowers.pushPrefEnv({
+      set: [
+        ["zen.tab-tree.guide-opacity", "strong"],
+        ["zen.tab-tree.rainbow", true],
+        ["zen.tab-tree.vary-depth", true],
+      ],
+    });
+    const fill = tab =>
+      getComputedStyle(tab.querySelector(".tab-background"), "::after")
+        .backgroundColor;
+    await TestUtils.waitForCondition(
+      () => tint() === "none" && fill(parent) !== fill(child),
+      "rainbow replaces the icon and varies by depth"
+    );
     for (const style of ["lines", "elbows", "rounded"]) {
       await SpecialPowers.pushPrefEnv({
         set: [["zen.tab-tree.guides", style]],
@@ -60,6 +90,7 @@ add_task(async function test_tree_appearance() {
         `${style} guide appears after the media query updates`
       );
       Assert.equal(guide().borderInlineStartStyle, "solid", style);
+      Assert.equal(guide().opacity, "0.75", "guide opacity follows preference");
       Assert.equal(
         guide().borderBottomStyle,
         style === "lines" ? "none" : "solid"
@@ -71,6 +102,8 @@ add_task(async function test_tree_appearance() {
         "turning guides off removes the connector"
       );
     }
+    await SpecialPowers.popPrefEnv();
+    await TestUtils.waitForCondition(() => tint().includes("defaultFavicon"));
     gZenTabTree.detachTab(child);
     Assert.ok(!tint().includes("defaultFavicon"), "detached tab loses tint");
   } finally {

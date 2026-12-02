@@ -321,6 +321,15 @@ class nsZenSettingsWindow {
   }
 
   #initDependencies() {
+    const siteTint = document.querySelector(
+      '[data-pref="zen.tab-tree.vary-site"]'
+    );
+    this.watchPrefs(["zen.tab-tree.rainbow"], () => {
+      siteTint.closest(".zen-settings-row").hidden = Services.prefs.getBoolPref(
+        "zen.tab-tree.rainbow",
+        false
+      );
+    });
     for (const row of document.querySelectorAll("[data-depends-on]")) {
       this.watchPrefs([row.dataset.dependsOn], () => {
         const enabled = Services.prefs.getBoolPref(

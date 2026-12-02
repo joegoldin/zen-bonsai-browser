@@ -1,27 +1,51 @@
 diff --git a/browser/components/preferences/config/appearance.mjs b/browser/components/preferences/config/appearance.mjs
-index 7675fab2253d0e962b3a2d5b9e7e4028d8dcf8fc..817e6b911ff3506c917d4443a8b41ec22cd21b5c 100644
+index 7675fab2253d0e962b3a2d5b9e7e4028d8dcf8fc..f83bdebd32feeef0e287561d2a7dd4e57fb0227b 100644
 --- a/browser/components/preferences/config/appearance.mjs
 +++ b/browser/components/preferences/config/appearance.mjs
-@@ -56,6 +56,8 @@
+@@ -56,6 +56,12 @@
  }
 
  Preferences.addAll([
 +  { id: "zen.tab-tree.guides", type: "string" },
 +  { id: "zen.tab-tree.colorize", type: "bool" },
++  { id: "zen.tab-tree.guide-opacity", type: "string" },
++  { id: "zen.tab-tree.rainbow", type: "bool" },
++  { id: "zen.tab-tree.vary-site", type: "bool" },
++  { id: "zen.tab-tree.vary-depth", type: "bool" },
    { id: "layout.css.prefers-color-scheme.content-override", type: "int" },
    { id: PREF_UI_DENSITY, type: "int" },
    { id: "browser.touchmode.auto", type: "bool" },
-@@ -259,6 +261,9 @@ Preferences.addSetting({
+@@ -259,6 +265,29 @@ Preferences.addSetting({
    },
  });
 
 +Preferences.addSetting({ id: "zenTreeGuides", pref: "zen.tab-tree.guides" });
 +Preferences.addSetting({ id: "zenTreeColorize", pref: "zen.tab-tree.colorize" });
++Preferences.addSetting({ id: "zenTreeOpacity", pref: "zen.tab-tree.guide-opacity" });
++Preferences.addSetting({
++  id: "zenTreeRainbow",
++  pref: "zen.tab-tree.rainbow",
++  deps: ["zenTreeColorize"],
++  visible: ({ zenTreeColorize }) => zenTreeColorize.value,
++});
++Preferences.addSetting({
++  id: "zenTreeVarySite",
++  pref: "zen.tab-tree.vary-site",
++  deps: ["zenTreeColorize", "zenTreeRainbow"],
++  visible: ({ zenTreeColorize, zenTreeRainbow }) =>
++    zenTreeColorize.value && !zenTreeRainbow.value,
++});
++Preferences.addSetting({
++  id: "zenTreeVaryDepth",
++  pref: "zen.tab-tree.vary-depth",
++  deps: ["zenTreeColorize"],
++  visible: ({ zenTreeColorize }) => zenTreeColorize.value,
++});
 +
  SettingGroupManager.registerGroups({
    appearance: {
      l10nId: "appearance-group2",
-@@ -311,6 +316,31 @@ SettingGroupManager.registerGroups({
+@@ -311,6 +340,55 @@ SettingGroupManager.registerGroups({
        },
      ],
    },
@@ -44,8 +68,32 @@ index 7675fab2253d0e962b3a2d5b9e7e4028d8dcf8fc..817e6b911ff3506c917d4443a8b41ec2
 +        })),
 +      },
 +      {
++        id: "zenTreeOpacity",
++        control: "moz-radio-group",
++        l10nId: "zen-tree-opacity",
++        options: ["light", "normal", "strong"].map(value => ({
++          value,
++          l10nId: `zen-tree-${value}`,
++        })),
++      },
++      {
 +        id: "zenTreeColorize",
 +        l10nId: "zen-tree-colorize",
++        control: "moz-toggle",
++      },
++      {
++        id: "zenTreeRainbow",
++        l10nId: "zen-tree-rainbow",
++        control: "moz-toggle",
++      },
++      {
++        id: "zenTreeVarySite",
++        l10nId: "zen-tree-vary-site",
++        control: "moz-toggle",
++      },
++      {
++        id: "zenTreeVaryDepth",
++        l10nId: "zen-tree-vary-depth",
 +        control: "moz-toggle",
 +      },
 +    ],

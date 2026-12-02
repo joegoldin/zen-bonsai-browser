@@ -28,9 +28,36 @@
                   <html:span class="zen-settings-row-text" data-l10n-id="zen-settings-window-tree-rounded"/>
                 </html:label>
               </html:div>
+              <html:div class="zen-settings-row" role="radiogroup" aria-labelledby="zen-tree-opacity-label">
+                <html:span id="zen-tree-opacity-label" class="zen-settings-row-text" data-l10n-id="zen-settings-window-tree-opacity"/>
+                <html:label>
+                  <html:input type="radio" name="tree-opacity" value="light" data-pref="zen.tab-tree.guide-opacity"/>
+                  <html:span data-l10n-id="zen-settings-window-tree-light"/>
+                </html:label>
+                <html:label>
+                  <html:input type="radio" name="tree-opacity" value="normal" data-pref="zen.tab-tree.guide-opacity"/>
+                  <html:span data-l10n-id="zen-settings-window-tree-normal"/>
+                </html:label>
+                <html:label>
+                  <html:input type="radio" name="tree-opacity" value="strong" data-pref="zen.tab-tree.guide-opacity"/>
+                  <html:span data-l10n-id="zen-settings-window-tree-strong"/>
+                </html:label>
+              </html:div>
               <html:div class="zen-settings-row zen-settings-toggle-row">
                 <html:span class="zen-settings-row-text" data-l10n-id="zen-settings-window-tree-colorize"/>
                 <html:moz-toggle class="zen-settings-toggle" data-pref="zen.tab-tree.colorize"/>
+              </html:div>
+              <html:div class="zen-settings-row zen-settings-toggle-row" data-depends-on="zen.tab-tree.colorize">
+                <html:span class="zen-settings-row-text" data-l10n-id="zen-settings-window-tree-rainbow"/>
+                <html:moz-toggle class="zen-settings-toggle" data-pref="zen.tab-tree.rainbow"/>
+              </html:div>
+              <html:div class="zen-settings-row zen-settings-toggle-row" data-depends-on="zen.tab-tree.colorize">
+                <html:span class="zen-settings-row-text" data-l10n-id="zen-settings-window-tree-vary-site"/>
+                <html:moz-toggle class="zen-settings-toggle" data-pref="zen.tab-tree.vary-site"/>
+              </html:div>
+              <html:div class="zen-settings-row zen-settings-toggle-row" data-depends-on="zen.tab-tree.colorize">
+                <html:span class="zen-settings-row-text" data-l10n-id="zen-settings-window-tree-vary-depth"/>
+                <html:moz-toggle class="zen-settings-toggle" data-pref="zen.tab-tree.vary-depth"/>
               </html:div>
             </html:div>
           </html:div>

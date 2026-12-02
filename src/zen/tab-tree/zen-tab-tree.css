@@ -142,11 +142,19 @@ tab-group[split-view-group][zen-tree-nest-target] {
     content: "";
     position: absolute;
     pointer-events: none;
-    inset-inline-start: calc(-1 * var(--zen-space-6));
+    inset-inline-start: calc(-1 * var(--zen-space-4));
     inset-block: 0;
     width: var(--zen-size-6);
-    opacity: var(--zen-opacity-45);
     border-inline-start: 1px solid currentColor;
+    opacity: var(--zen-opacity-45);
+
+    @media (-moz-pref("zen.tab-tree.guide-opacity", "light")) {
+      opacity: 0.2;
+    }
+
+    @media (-moz-pref("zen.tab-tree.guide-opacity", "strong")) {
+      opacity: 0.75;
+    }
   }
 }
 
@@ -165,18 +173,45 @@ tab-group[split-view-group][zen-tree-nest-target] {
 }
 
 @media (-moz-pref("zen.tab-tree.colorize")) and (forced-colors: none) {
+  #tabbrowser-tabs :is([zen-tree-parent], [zen-tree-parent-id]) .tab-content {
+    z-index: 1;
+  }
+
   #tabbrowser-tabs :is([zen-tree-parent], [zen-tree-parent-id]) .tab-background {
+    /* A positioned background otherwise intercepts clicks on the twisty. */
+    pointer-events: none;
     overflow: hidden;
     position: relative;
+    --tree-shift: 0;
+    --level-shift: 0;
+
+    @media (-moz-pref("zen.tab-tree.vary-site")) {
+      --tree-shift: var(--zen-tree-variation);
+    }
+
+    @media (-moz-pref("zen.tab-tree.vary-depth")) {
+      --level-shift: var(--zen-tree-depth);
+    }
 
     &::after {
       content: "";
       position: absolute;
       pointer-events: none;
       inset: -50%;
-      background: var(--zen-tree-icon, none) center / contain repeat;
-      filter: blur(20px);
       opacity: var(--zen-opacity-30);
+      /* A light wash also distinguishes monochrome favicons, for which
+         rotating the hue alone has no effect. */
+      --shift: calc(var(--tree-shift) + var(--level-shift));
+      --wash: oklch(78% 0.14 calc(215 + var(--shift) * 3) / clamp(0, abs(var(--shift)), 0.32));
+      background:
+        linear-gradient(var(--wash), var(--wash)),
+        var(--zen-tree-icon, none) center / contain repeat;
+      filter: blur(20px) hue-rotate(calc(var(--shift) * 1deg));
+
+      @media (-moz-pref("zen.tab-tree.rainbow")) {
+        background: oklch(75% 0.15 calc(var(--zen-tree-hue) + var(--level-shift) * 1deg));
+        filter: none;
+      }
     }
   }
 }

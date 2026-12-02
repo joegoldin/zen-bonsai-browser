@@ -25,6 +25,8 @@ function domOrderOf(nodes) {
 // a single row, and its inner tabs never participate in the tree on their own.
 class nsZenTabTree extends nsZenDOMOperatedFeature {
   #enabled = false;
+  #treeColors = new WeakMap();
+  #nextHue = 210;
 
   // Guard so our own DOM moves don't re-enter on_TabMove.
   _suppressMoveHandling = false;
@@ -200,7 +202,8 @@ class nsZenTabTree extends nsZenDOMOperatedFeature {
   }
 
   reindex(root) {
-    const icon = this.#treeIcon(this.#rootOf(root));
+    const tree = this.#rootOf(root);
+    const icon = this.#treeIcon(tree);
     const apply = (node, level, hidden) => {
       node._zenTreeLevel = level;
       this.#applyIndent(node, level);
@@ -223,7 +226,7 @@ class nsZenTabTree extends nsZenDOMOperatedFeature {
         node.removeAttribute("zen-tree-parent-id");
       }
       this.#updateTwisty(node);
-      this.#setTreeIcon(node, icon);
+      this.#setTreeTint(node, tree, icon);
       const childHidden = hidden || !!node._zenTreeCollapsed;
       for (const child of this.getChildren(node)) {
         apply(child, level + 1, childHidden);
@@ -238,11 +241,60 @@ class nsZenTabTree extends nsZenDOMOperatedFeature {
     return tab?.zenStaticIcon || tab?.getAttribute("image");
   }
 
-  #setTreeIcon(node, icon) {
-    if (
-      icon &&
-      (this.getParent(node) || node.hasAttribute("zen-tree-parent"))
-    ) {
+  // Assign colors when the tree forms, not from its position in the strip.
+  // Reuse vacant site slots without renumbering the remaining roots.
+  #treeColor(root, icon) {
+    const tab = this.#representativeTab(root);
+    const site = tab?.linkedBrowser?.currentURI?.prePath || icon;
+    let color = this.#treeColors.get(root);
+    if (color && color.site === site) {
+      return color;
+    }
+    const used = new Set();
+    for (const node of this.#nodes()) {
+      const other = this.#treeColors.get(node);
+      if (
+        other &&
+        other.site === site &&
+        node.hasAttribute("zen-tree-parent") &&
+        !this.getParent(node)
+      ) {
+        used.add(other.slot);
+      }
+    }
+    let slot = 0;
+    while (used.has(slot)) {
+      slot++;
+    }
+    if (!color) {
+      // Golden angle keeps consecutive trees apart on the color wheel.
+      color = { hue: this.#nextHue };
+      this.#nextHue = (this.#nextHue + 137.508) % 360;
+    }
+    Object.assign(color, { site, slot });
+    this.#treeColors.set(root, color);
+    return color;
+  }
+
+  #clearTreeTint(node) {
+    for (const name of ["icon", "hue", "variation", "depth"]) {
+      node.style?.removeProperty(`--zen-tree-${name}`);
+    }
+  }
+
+  #setTreeTint(node, root, icon) {
+    if (node === root && !node.hasAttribute("zen-tree-parent")) {
+      this.#treeColors.delete(node);
+      this.#clearTreeTint(node);
+      return;
+    }
+    const { hue, slot } = this.#treeColor(root, icon);
+    // Alternate around the original favicon hue rather than drifting one way.
+    const variation = Math.ceil(slot / 2) * (slot % 2 ? 38 : -38);
+    node.style.setProperty("--zen-tree-hue", `${hue}deg`);
+    node.style.setProperty("--zen-tree-variation", String(variation));
+    node.style.setProperty("--zen-tree-depth", String(node._zenTreeLevel * 17));
+    if (icon) {
       node.style.setProperty("--zen-tree-icon", `url("${CSS.escape(icon)}")`);
     } else {
       node.style.removeProperty("--zen-tree-icon");
@@ -261,7 +313,7 @@ class nsZenTabTree extends nsZenDOMOperatedFeature {
       }
       const icon = this.#treeIcon(root);
       for (const node of [root, ...this.getDescendants(root)]) {
-        this.#setTreeIcon(node, icon);
+        this.#setTreeTint(node, root, icon);
       }
     });
   }
@@ -665,7 +717,8 @@ class nsZenTabTree extends nsZenDOMOperatedFeature {
     node.removeAttribute?.("zen-tree-collapsed");
     node.removeAttribute?.("zen-tree-hidden");
     node.style?.removeProperty("--zen-folder-indent");
-    node.style?.removeProperty("--zen-tree-icon");
+    this.#treeColors.delete(node);
+    this.#clearTreeTint(node);
     this.#updateTwisty(node);
   }
 
