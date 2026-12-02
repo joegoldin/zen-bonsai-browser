@@ -105,6 +105,9 @@
         }
       );
 
+      # Hydra builds the Nix package, not the portable release artifacts.
+      hydraJobs.browser = self.packages.x86_64-linux.zen-bonsai-browser-unwrapped;
+
       formatter = forAllSystems (system: nixpkgs.legacyPackages.${system}.nixfmt-rfc-style);
 
       apps.x86_64-linux.windows-vm = {

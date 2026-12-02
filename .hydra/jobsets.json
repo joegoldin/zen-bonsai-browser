@@ -1,0 +1,13 @@
+{
+  "dev": {
+    "type": 1,
+    "flake": "github:joegoldin/zen-bonsai-browser/dev",
+    "description": "Build the Zen Bonsai Nix browser on x86_64 Linux",
+    "enabled": 1,
+    "enableemail": false,
+    "emailoverride": "",
+    "checkinterval": 300,
+    "keepnr": 2,
+    "inputs": {}
+  }
+}
