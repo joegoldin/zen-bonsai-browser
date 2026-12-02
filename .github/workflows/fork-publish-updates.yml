@@ -39,12 +39,12 @@ jobs:
           if not re.fullmatch(r"[0-9][0-9A-Za-z.]*-bonsai\.[0-9]+", os.environ["VERSION"]):
               raise SystemExit("Expected a Bonsai release version")
           PY
-          gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" --json tagName,isDraft,assets > release-info.json
+          gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" --json tagName,isDraft,assets > "$RUNNER_TEMP/release-info.json"
           python3 - <<'PY'
           import json
           import os
           from pathlib import Path
-          release = json.loads(Path("release-info.json").read_text())
+          release = json.loads((Path(os.environ["RUNNER_TEMP"]) / "release-info.json").read_text())
           names = {asset["name"] for asset in release["assets"]}
           required = {
               "zen.linux-x86_64.tar.xz", "zen.windows-x86_64.zip",
@@ -100,7 +100,19 @@ jobs:
           PY
 
       - name: Verify the offline attestation and every public file
-        run: python3 scripts/bonsai_mar.py verify-bundle verified-update-bundle --version "$VERSION" --channel "$CHANNEL"
+        run: |
+          set -euo pipefail
+          python3 scripts/bonsai_mar.py verify-bundle verified-update-bundle --version "$VERSION" --channel "$CHANNEL"
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          bundle = json.loads(Path("verified-update-bundle/release.json").read_text())
+          release = json.loads((Path(os.environ["RUNNER_TEMP"]) / "release-info.json").read_text())
+          names = {asset["name"] for asset in release["assets"]}
+          if any("/macos-aarch64/" in path for path in bundle["mar_files"]) and "zen.macos-aarch64.dmg" not in names:
+              raise SystemExit("Apple Silicon updates require the matching DMG in the published release")
+          PY
 
       - name: Publish immutable MARs before advertising updates
         env:

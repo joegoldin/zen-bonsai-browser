@@ -30,11 +30,39 @@ Firefox version. Export the update INI files from this same verified tree.
 Otherwise, update metadata can advertise a newer build ID than the installed
 binary and repeatedly offer the same update.
 
+## Package the Apple Silicon update
+
+Use the exact Developer ID–signed app from the notarized DMG. Staple the app
+itself (a staple on the DMG is not a staple on the app), then package it with
+its original object directory. Do not modify or re-sign the bundled files
+between preparing the DMG and preparing the update.
+
+```fish
+xcrun stapler staple "$app"
+bash scripts/ci/package-macos-update.sh "$app" "$objdir" release artifacts/macos-update
+```
+
+The output contains `macos.unsigned.mar` and the two INI files. Never publish
+this unsigned archive. Only the `Darwin_aarch64-gcc3` feed is supported; do not
+serve this MAR to Intel Macs.
+
 ## Sign and verify
 
-Use the compiled engine's `dist/bin/signmar`, not `dist/host/bin/mar`: the
-latter can be built without signing and verification support. The devenv
-shell supplies OpenSSL and NSS's `certutil`/`pk12util` commands.
+Use an NSS-enabled `signmar` for all platforms' archives. The compiled Linux
+engine's `dist/bin/signmar` works; its `dist/host/bin/mar` only packages.
+The devenv shell supplies OpenSSL and NSS's `certutil`/`pk12util` commands.
+
+On Apple Silicon, the stock Mac `signmar` uses the system verification backend
+and does not expose the NSS CLI that `bonsai_mar.py` expects. To sign locally,
+install the NSS development libraries and tools, ensure `pkg-config --libs nss`
+works, and build the CLI from the imported Firefox source:
+
+```fish
+bash scripts/ci/build-nss-signmar-macos.sh /absolute/private/path/signmar
+```
+
+This builds only the offline signer, not the browser. The release key stays on
+the signing machine.
 
 These commands work in fish. Adjust the object-directory path to the build
 whose release artifacts you are checking:
@@ -94,12 +122,17 @@ artifacts/signed-updates/
   windows.mar
   windows.application.ini
   windows.platform.ini
+  macos.mar
+  macos.application.ini
+  macos.platform.ini
 ```
 
 The artifact-only Linux workflow supplies its unsigned MAR and both INI files.
 The Windows artifact supplies its unsigned MAR, `application.ini`, and
 `platform.ini`; both INI files are also inside the Windows application ZIP.
-Sign each MAR separately, then generate the two-platform bundle:
+The Mac packaging script exports the same pair of INI files from the app.
+Sign each archive separately with the same release trust root, then generate
+the combined bundle:
 
 ```fish
 devenv shell -- python3 scripts/bonsai_mar.py bundle artifacts/signed-updates \
@@ -115,9 +148,9 @@ devenv shell -- python3 scripts/bonsai_mar.py pack artifacts/update-bundle \
     --output artifacts/bonsai-update-bundle.tar
 ```
 
-Bundle generation checks both MAR signatures, both application versions, matching
-build IDs, and the pinned Firefox milestone before producing any output. It
-creates hash-addressed MAR paths and the Linux and two Windows ABI manifests
+Bundle generation checks each MAR signature, application version, matching build
+IDs, and the pinned Firefox milestone before producing any output. It creates
+hash-addressed MAR paths and Linux, Windows, and Apple Silicon ABI manifests
 under `updates/browser/…/<channel>/update.xml`.
 
 Attestation signs a domain-labelled JSON index with OpenSSL SHA-384. The index
@@ -131,16 +164,18 @@ may have been placed in the staging directory.
 
 Keep Linux CI in its default `artifacts_only: true` mode while verifying the
 combined release. It must not publish a Linux-only release or update the AUR.
-Finish the Windows VM installation and signed-update/tamper tests before
-publishing the combined GitHub release.
+Finish the Windows VM installation and test signed updates and tamper rejection
+on Linux, Windows, and Apple Silicon before publishing. Verify the updated Mac
+app still passes strict code-signature and Gatekeeper checks and launches after
+the update.
 
-Attach `bonsai-update-bundle.tar` alongside the Linux tarball/deb/rpm and Windows
-ZIP/full installer. Then dispatch **Publish verified Bonsai updates** for that
+Attach `bonsai-update-bundle.tar` alongside the Linux tarball/deb/rpm, Windows
+ZIP/full installer, and notarized Apple Silicon DMG. Then dispatch **Publish verified Bonsai updates** for that
 published tag and channel. The workflow refuses drafts and releases missing
 these artifacts. It checks out the tag's public trust root and verifies the
 attestation and file hashes before using R2 credentials.
 
-The publisher uploads both immutable MARs first and downloads them through
+The publisher uploads all immutable MARs first and downloads them through
 `https://updates.zen-bonsai.dev` to check their actual hashes and sizes. Only
 then does it upload the update XML with `Cache-Control: no-store`, followed by
 public readback checks. Redirects, mismatched files, missing credentials, and

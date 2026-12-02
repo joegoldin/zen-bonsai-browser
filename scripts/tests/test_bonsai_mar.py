@@ -251,7 +251,7 @@ class BonsaiMarTests(unittest.TestCase):
         generate = getattr(module, "build_bundle", None)
         self.assertTrue(
             callable(generate),
-            "Signed, two-platform update bundle generation is missing",
+            "Signed update bundle generation is missing",
         )
         return generate(
             self.signmar,
@@ -265,7 +265,7 @@ class BonsaiMarTests(unittest.TestCase):
     def make_artifacts(self):
         self.artifacts = self.work / "artifacts"
         self.artifacts.mkdir()
-        for platform in ("linux", "windows"):
+        for platform in ("linux", "windows", "macos"):
             shutil.copyfile(self.signed, self.artifacts / f"{platform}.mar")
             (self.artifacts / f"{platform}.application.ini").write_text(
                 f"[App]\nName=Zen Bonsai\nVersion={VERSION}\nBuildID=20261109010101\n"
@@ -275,14 +275,18 @@ class BonsaiMarTests(unittest.TestCase):
                 f"[Build]\nBuildID=20261109010101\nMilestone={FIREFOX_VERSION}\n"
             )
 
-    def test_bundle_contains_both_platforms_and_matching_owned_manifests(self):
+    def test_bundle_contains_all_platforms_and_matching_owned_manifests(self):
         self.make_artifacts()
         output = self.work / "bundle"
         self.bundle(output)
         index = json.loads((output / "release.json").read_text())
         self.assertEqual(index["version"], VERSION)
-        self.assertEqual(len(index["mar_files"]), 2)
-        self.assertEqual(len(index["xml_files"]), 3)
+        self.assertEqual(len(index["mar_files"]), 3)
+        self.assertEqual(len(index["xml_files"]), 4)
+        mac_manifest = "updates/browser/Darwin_aarch64-gcc3/release/update.xml"
+        self.assertIn(mac_manifest, index["xml_files"])
+        mac_patch = ET.parse(output / mac_manifest).find("update/patch")
+        self.assertIn(f"/releases/{VERSION}/macos-aarch64/", mac_patch.attrib["URL"])
         for name in index["xml_files"]:
             update = ET.parse(output / name).getroot().find("update")
             self.assertEqual(update.attrib["appVersion"], VERSION)
@@ -356,6 +360,14 @@ class BonsaiMarTests(unittest.TestCase):
         path.write_text(path.read_text().replace("20261109010101", "20261109010102"))
         with self.assertRaisesRegex(Exception, "build ID"):
             self.bundle(self.work / "bundle")
+
+    def test_bundle_rejects_unsigned_macos_without_partial_output(self):
+        self.make_artifacts()
+        shutil.copyfile(self.unsigned, self.artifacts / "macos.mar")
+        output = self.work / "bundle"
+        with self.assertRaisesRegex(Exception, "exactly one MAR signature"):
+            self.bundle(output)
+        self.assertFalse(output.exists())
 
     def test_bundle_rejects_wrong_firefox_milestone(self):
         self.make_artifacts()
@@ -439,7 +451,7 @@ class BonsaiMarTests(unittest.TestCase):
             )
 
     def test_firefox_full_update_script_creates_a_real_signable_archive(self):
-        script = self.signmar.parents[3] / "tools/update-packaging/make_full_update.sh"
+        script = ROOT / "engine/tools/update-packaging/make_full_update.sh"
         application = self.work / "application with spaces"
         application.mkdir()
         (application / "precomplete").write_text("")
@@ -561,7 +573,7 @@ class BonsaiMarTests(unittest.TestCase):
                 certificate=self.certificates["own"][1],
             )
 
-    def test_publisher_advertises_only_after_both_archives_are_public(self):
+    def test_publisher_advertises_only_after_all_archives_are_public(self):
         from scripts import bonsai_publish as publisher
 
         _, output = self.authenticated_bundle()
@@ -596,10 +608,10 @@ class BonsaiMarTests(unittest.TestCase):
         ]
         self.assertEqual(
             kinds,
-            [("upload", "mar")] * 2
-            + [("public", "mar")] * 2
-            + [("upload", "xml")] * 3
-            + [("public", "xml")] * 3,
+            [("upload", "mar")] * 3
+            + [("public", "mar")] * 3
+            + [("upload", "xml")] * 4
+            + [("public", "xml")] * 4,
         )
 
     def test_publisher_does_not_advertise_when_public_archive_check_fails(self):
@@ -632,7 +644,7 @@ class BonsaiMarTests(unittest.TestCase):
                             execute=True,
                             certificate=self.certificates["own"][1],
                         )
-        self.assertEqual(len(uploaded), 2)
+        self.assertEqual(len(uploaded), 3)
         self.assertTrue(all(name.endswith(".mar") for name in uploaded))
 
     def test_public_file_check_compares_real_response_bytes(self):
