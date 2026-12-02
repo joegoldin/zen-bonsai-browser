@@ -27,6 +27,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts/bonsai_mar.py"
 VERSION = "1.25t-bonsai.1"
+FIREFOX_VERSION = json.loads((ROOT / "surfer.json").read_text())["version"]["version"]
 PAYLOAD = b"Bonsai disposable MAR test payload\n"
 
 
@@ -271,7 +272,7 @@ class BonsaiMarTests(unittest.TestCase):
                 "[AppUpdate]\nURL=https://updates.zen-bonsai.dev/updates/browser/%BUILD_TARGET%/%CHANNEL%/update.xml\n"
             )
             (self.artifacts / f"{platform}.platform.ini").write_text(
-                "[Build]\nBuildID=20261109010101\nMilestone=160.0\n"
+                f"[Build]\nBuildID=20261109010101\nMilestone={FIREFOX_VERSION}\n"
             )
 
     def test_bundle_contains_both_platforms_and_matching_owned_manifests(self):
@@ -285,7 +286,7 @@ class BonsaiMarTests(unittest.TestCase):
         for name in index["xml_files"]:
             update = ET.parse(output / name).getroot().find("update")
             self.assertEqual(update.attrib["appVersion"], VERSION)
-            self.assertEqual(update.attrib["platformVersion"], "160.0")
+            self.assertEqual(update.attrib["platformVersion"], FIREFOX_VERSION)
             self.assertEqual(update.attrib["buildID"], "20261109010101")
             patch = update.find("patch")
             self.assertTrue(
@@ -359,7 +360,9 @@ class BonsaiMarTests(unittest.TestCase):
     def test_bundle_rejects_wrong_firefox_milestone(self):
         self.make_artifacts()
         path = self.artifacts / "windows.platform.ini"
-        path.write_text(path.read_text().replace("160.0", "159.0"))
+        path.write_text(
+            path.read_text().replace(f"Milestone={FIREFOX_VERSION}", "Milestone=0.0")
+        )
         with self.assertRaisesRegex(Exception, "milestone"):
             self.bundle(self.work / "bundle")
 
