@@ -1,5 +1,5 @@
 diff --git a/browser/components/preferences/preferences.js b/browser/components/preferences/preferences.js
-index 3d1fb3e7de7a0e8e42155cc12170c8c8fbe141f5..0ff5de30e83b35c80e604efab8d1e972c8b955c0 100644
+index 3d1fb3e7de7a0e8e42155cc12170c8c8fbe141f5..96a568357413ff392d6e68dc6ffec5da8a42ee11 100644
 --- a/browser/components/preferences/preferences.js
 +++ b/browser/components/preferences/preferences.js
 @@ -125,6 +125,7 @@ ChromeUtils.defineLazyGetter(this, "gSubDialog", function () {
@@ -10,7 +10,15 @@ index 3d1fb3e7de7a0e8e42155cc12170c8c8fbe141f5..0ff5de30e83b35c80e604efab8d1e972
        ],
        resizeCallback: async ({ title, frame }) => {
          // Search within main document and highlight matched keyword.
-@@ -493,6 +494,8 @@ const CONFIG_PANES = Object.freeze({
+@@ -272,6 +273,7 @@ const CONFIG_PANES = Object.freeze({
+     l10nId: "preferences-appearance-header",
+     groupIds: [
+       "appearance",
++      "zenTabTree",
+       "browserTheme",
+       "browserIconEntry",
+       "windowDensity",
+@@ -493,6 +495,8 @@ const CONFIG_PANES = Object.freeze({
    tabsBrowsing: {
      l10nId: "tabs-browsing-section",
      groupIds: [
@@ -19,7 +27,7 @@ index 3d1fb3e7de7a0e8e42155cc12170c8c8fbe141f5..0ff5de30e83b35c80e604efab8d1e972
        "browserLayout",
        "tabs",
        "pageNavigation",
-@@ -545,7 +548,7 @@ function register_module(categoryName, categoryObject) {
+@@ -545,7 +549,7 @@ function register_module(categoryName, categoryObject) {
        }
        this._initted = true;
        let template = document.getElementById("template-" + categoryName);
@@ -28,7 +36,7 @@ index 3d1fb3e7de7a0e8e42155cc12170c8c8fbe141f5..0ff5de30e83b35c80e604efab8d1e972
          // Replace the template element with the nodes inside of it.
          template.replaceWith(template.content);
  
-@@ -586,6 +589,7 @@ function init_all() {
+@@ -586,6 +590,7 @@ function init_all() {
      document.getElementById("category-general").hidden = false;
      document.getElementById("nav-separator").hidden = true;
    }

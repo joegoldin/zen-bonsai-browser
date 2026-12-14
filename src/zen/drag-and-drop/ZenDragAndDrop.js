@@ -985,6 +985,8 @@
       }
       indicator.setAttribute("orientation", "horizontal");
       const style = indicator.style;
+      // Vertical drops position the same element with left, not translate().
+      style.removeProperty("left");
       const vars = {
         "--indicator-left": `${left}px`,
         "--indicator-width": `${width}px`,
@@ -1284,6 +1286,13 @@
         level = Math.max(minLevel, Math.min(level, maxLevel));
         this.#setNativeIndicatorIndent(level0Left, level, prevRect.right);
       }
+      // The center-left zone always reorders after this row, even when the
+      // native half-row hit test placed its line above it.
+      const rect = window.windowUtils.getBoundsWithoutFlushing(node);
+      gZenPinnedTabManager.dragIndicator.style.setProperty(
+        "--indicator-top",
+        `${Math.round(before ? rect.top : rect.bottom)}px`
+      );
       // Remember the resolved anchor + level so the drop lands exactly here.
       this.#dragOverReorder.prev = prev;
       this.#dragOverReorder.level = level;
@@ -1342,7 +1351,10 @@
       const level0Left = rect.left - tree.getLevel(node) * indentStep;
       const indicator = gZenPinnedTabManager.dragIndicator;
       indicator.setAttribute("orientation", "horizontal");
-      indicator.style.top = `${Math.round(rect.bottom)}px`;
+      indicator.style.setProperty(
+        "--indicator-top",
+        `${Math.round(rect.bottom)}px`
+      );
       this.#setNativeIndicatorIndent(
         level0Left,
         tree.getLevel(node) + 1,

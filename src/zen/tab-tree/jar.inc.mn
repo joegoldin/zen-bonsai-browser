@@ -5,3 +5,7 @@
         content/browser/zen-components/ZenTabTree.mjs                           (../../zen/tab-tree/ZenTabTree.mjs)
         content/browser/zen-components/ZenTabMultiSelectDrag.mjs                (../../zen/tab-tree/ZenTabMultiSelectDrag.mjs)
         content/browser/zen-styles/zen-tab-tree.css                             (../../zen/tab-tree/zen-tab-tree.css)
+        content/browser/zen-images/tree-off.svg                               (../../zen/tab-tree/tree-off.svg)
+        content/browser/zen-images/tree-lines.svg                             (../../zen/tab-tree/tree-lines.svg)
+        content/browser/zen-images/tree-elbows.svg                            (../../zen/tab-tree/tree-elbows.svg)
+        content/browser/zen-images/tree-rounded.svg                           (../../zen/tab-tree/tree-rounded.svg)

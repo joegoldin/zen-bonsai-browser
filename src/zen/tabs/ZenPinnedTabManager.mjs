@@ -1178,7 +1178,7 @@ class nsZenPinnedTabManager extends nsZenDOMOperatedFeature {
       } else {
         top = Math.round(rect.top) + "px";
       }
-      if (indicator.style.top !== top) {
+      if (indicator.style.getPropertyValue("--indicator-top") !== top) {
         shouldPlayHapticFeedback = true;
       }
       indicator.setAttribute("orientation", "horizontal");
@@ -1190,7 +1190,7 @@ class nsZenPinnedTabManager extends nsZenDOMOperatedFeature {
         "--indicator-width",
         rect.width - separation + "px"
       );
-      indicator.style.top = top;
+      indicator.style.setProperty("--indicator-top", top);
       indicator.style.removeProperty("left");
     } else {
       const separation = 8;

@@ -224,3 +224,30 @@ add_task(async function test_tree_id_is_stable_across_id_reassignment() {
 
   await cleanupTabs(a, b);
 });
+
+// The active strip may be empty at SSWindowStateReady after crash recovery.
+// Untouched lazy tabs need their links before any content restore event.
+add_task(async function test_late_workspace_restore() {
+  const parent = await addNormalTab();
+  const child = await addNormalTab();
+  try {
+    child.setAttribute("zen-tree-parent-id", "pre-crash-parent");
+    gZenTabTree.on_SSWindowStateReady();
+    Assert.equal(gZenTabTree.getParent(child), null, "parent not ready yet");
+    parent.setAttribute("zen-tree-id", "pre-crash-parent");
+    gZenTabTree.on_AfterWorkspacesSessionRestore();
+    await TestUtils.waitForCondition(
+      () => gZenTabTree.getParent(child) === parent,
+      "reconnect without selecting or loading the child"
+    );
+    Assert.equal(gZenTabTree.getLevel(child), 1, "indent restored");
+    child._zenTreeParent = null;
+    gZenTabTree.on_ZenWorkspacesUIUpdate();
+    await TestUtils.waitForCondition(
+      () => gZenTabTree.getParent(child) === parent,
+      "returning to a previously inactive strip restores it too"
+    );
+  } finally {
+    await cleanupTabs(child, parent);
+  }
+});

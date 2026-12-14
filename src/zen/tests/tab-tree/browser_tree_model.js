@@ -30,3 +30,43 @@ add_task(async function test_eligibility_and_level() {
   b._zenTreeParent = null;
   await cleanupTabs(a, b);
 });
+
+add_task(async function test_tree_appearance() {
+  const parent = await addNormalTab();
+  const child = await addNormalTab();
+  try {
+    parent.setAttribute(
+      "image",
+      "chrome://global/skin/icons/defaultFavicon.svg"
+    );
+    gZenTabTree.nestTab(child, parent);
+    const background = child.querySelector(".tab-background");
+    const tint = () => getComputedStyle(background, "::after").backgroundImage;
+    const guide = () => getComputedStyle(child, "::before");
+    Assert.equal(Services.prefs.getStringPref("zen.tab-tree.guides"), "off");
+    Assert.ok(!Services.prefs.getBoolPref("zen.tab-tree.colorize"));
+    Assert.ok(!tint().includes("defaultFavicon"), "no default tint");
+    await SpecialPowers.pushPrefEnv({ set: [["zen.tab-tree.colorize", true]] });
+    await TestUtils.waitForCondition(
+      () => tint().includes("defaultFavicon"),
+      "child uses the root icon"
+    );
+    for (const style of ["lines", "elbows", "rounded"]) {
+      await SpecialPowers.pushPrefEnv({
+        set: [["zen.tab-tree.guides", style]],
+      });
+      Assert.equal(guide().borderInlineStartStyle, "solid", style);
+      Assert.equal(
+        guide().borderBottomStyle,
+        style === "lines" ? "none" : "solid"
+      );
+      Assert.equal(guide().borderEndStartRadius !== "0px", style === "rounded");
+      await SpecialPowers.popPrefEnv();
+    }
+    gZenTabTree.detachTab(child);
+    Assert.ok(!tint().includes("defaultFavicon"), "detached tab loses tint");
+  } finally {
+    await SpecialPowers.flushPrefEnv();
+    await cleanupTabs(child, parent);
+  }
+});
