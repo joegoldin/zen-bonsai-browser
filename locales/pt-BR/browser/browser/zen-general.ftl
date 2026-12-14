@@ -43,8 +43,16 @@ pictureinpicture-minimize-btn =
     .aria-label = Minimizar
     .tooltip = Minimizar
 zen-panel-ui-gradient-generator-custom-color = Cor Personalizada
-zen-copy-current-url-confirmation = URL atual copiada!
-zen-copy-current-url-as-markdown-confirmation = URL atual copiada como Markdown!
+zen-copy-urls-confirmation =
+    { $count ->
+        [1] URL atual copiada!
+       *[other] { $count } URLs copiadas!
+    }
+zen-copy-urls-as-markdown-confirmation =
+    { $count ->
+        [1] URL atual copiada como Markdown!
+       *[other] { $count } URLs copiadas como Markdown!
+    }
 zen-general-cancel-label = 
     .label = Cancelar
 zen-general-confirm = 
@@ -56,8 +64,11 @@ zen-pinned-tab-edit-url-title = Editar URL Fixada
 zen-pinned-tab-edit-url-label = Digite a URL que esta aba fixada deve apontar para:
 zen-tabs-renamed = A aba foi renomeada com sucesso!
 zen-background-tab-opened-toast = Nova aba em segundo plano aberta!
+zen-zoom-changed-toast = { NUMBER($percentage, style: "percent") }
 zen-workspace-renamed-toast = A área de trabalho foi renomeada com sucesso!
 zen-split-view-limit-toast = Não é possível adicionar mais painéis à visualização dividida!
+zen-shortcut-blocked-toast = <span>{ $shortcut }</span> novamente para { $action }
+zen-shortcut-blocked-toast-default-action = usar em { -brand-short-name }
 zen-sidebar-drag-collapsed-toast = Barra lateral oculta! Use <span>{ $shortcut }</span> para trazer a barra lateral de volta.
 zen-toggle-compact-mode-button = 
     .label = Modo Compacto
@@ -109,14 +120,67 @@ zen-site-data-header-screenshot =
     .tooltiptext = Tirar Captura de Tela
 zen-site-data-header-bookmark = 
     .tooltiptext = Marcar Esta Página
+zen-browser-toolbar = 
+    .aria-label = Barra de página
+zen-browser-toolbar-url = 
+    .tooltiptext = Editar endereço
+zen-browser-toolbar-input = 
+    .aria-label = Endereço
+    .placeholder = Insira um endereço
+zen-browser-toolbar-portrait = 
+    .tooltiptext = Capture in Portrait Mode
+zen-browser-toolbar-screenshot = 
+    .tooltiptext = Faça uma captura de tela
+zen-browser-toolbar-capture = 
+    .aria-label = Portrait capture
+zen-browser-toolbar-capture-plain = 
+    .tooltiptext = Plain background
+zen-browser-toolbar-capture-hue = 
+    .aria-label = Background color
+zen-browser-toolbar-capture-desktop = 
+    .tooltiptext = Desktop background
+zen-browser-toolbar-capture-copy = 
+    .label = Capture in Portrait Mode
+zen-browser-toolbar-capture-copied-toast = Screenshot copied to the clipboard!
+zen-browser-toolbar-menu-copy-url = 
+    .label = Copy URL
+    .accesskey = C
+zen-browser-toolbar-menu-manage-extensions = 
+    .label = Manage Extensions…
+    .accesskey = M
+zen-browser-toolbar-menu-show-full-url = 
+    .label = Show Full URL
+    .accesskey = S
+zen-browser-toolbar-menu-hide-full-url = 
+    .label = Hide Full URL
+    .accesskey = U
+zen-browser-toolbar-console = 
+    .tooltiptext = Abrir Console da Web
+zen-browser-toolbar-network = 
+    .tooltiptext = Abrir Painel de Rede
+zen-browser-toolbar-inspector = 
+    .tooltiptext = Abrir Inspetor
+zen-browser-toolbar-site-info = 
+    .tooltiptext = Informações do site
+zen-browser-toolbar-rearrange = 
+    .tooltiptext = Arraste para reorganizar
+zen-browser-toolbar-layout = 
+    .tooltiptext = Layout da visão dividida
+zen-browser-toolbar-unsplit = 
+    .tooltiptext = Fechar Aba
 zen-urlbar-copy-url-button = 
     .tooltiptext = Copiar URL
 zen-site-data-setting-site-protection = Proteção contra Rastreamento
+zen-site-data-setting-developer-mode = Developer Mode
 
 # Section: Feature callouts
 
 zen-site-data-panel-feature-callout-title = Um novo lar para extensões, permissões e mais
 zen-site-data-panel-feature-callout-subtitle = Clique no ícone para gerenciar configurações do site, visualizar informações de segurança, acessar extensões e realizar ações comuns.
+zen-developer-mode-callout-title = Developer Mode is on for this site
+zen-developer-mode-callout-subtitle = Local sites get this toolbar. You can turn it off for any site from its site info panel.
+zen-developer-mode-callout-disable = Turn Off for This Site
+zen-developer-mode-callout-keep = Keep It On
 zen-open-link-in-glance = 
     .label = Abrir Link no Glance
     .accesskey = G
@@ -139,3 +203,24 @@ zen-window-sync-migration-dialog-learn-more = Saiba Mais
 zen-window-sync-migration-dialog-accept = Entendi
 zen-appmenu-new-blank-window = 
     .label = Nova janela em branco
+zen-appmenu-new-little-window = 
+    .label = Nova Mini Janela
+zen-little-window-open-in-space = Abrir em <b data-l10n-name="space">{ $space }</b>
+zen-little-window-open-in-new-window = Abrir em { -brand-short-name }
+zen-little-window-choose-space = 
+    .tooltiptext = Escolha um Espaço
+zen-little-window-title = Mini Zen
+zen-little-window-intro-title = Aberto em <i data-l10n-name="name">Mini Zen</i>
+zen-little-window-intro-description = Clique em "Abrir em" para mover esta página para uma janela completa, ou { $shortcut } para fechar
+zen-little-window-shortcut-notice-title = 
+    .value = Este atalho abre o Mini { -brand-short-name } a partir de qualquer aplicativo.
+zen-little-window-shortcut-notice-title-key = 
+    .value = { $shortcut } abre o Mini { -brand-short-name } a partir de qualquer aplicativo.
+zen-little-window-shortcut-notice-description = 
+    .value = Você pode desativá-lo aqui, ou mais tarde nas Configurações.
+zen-little-window-shortcut-notice-turn-off = 
+    .label = Desativar
+zen-little-window-shortcut-notice-dismiss = 
+    .label = Dispensar
+zen-little-window-download-source = 
+    .value = De { $host }

@@ -134,12 +134,6 @@
     cursor: default;
   }
 
-  /* Page actions shown on hover can fill a narrow sidebar. Keep part of the URL
-     visible and clickable, and let the extra icons overflow instead (gh-15941). */
-  & .urlbar-input-box {
-    min-width: 30%;
-  }
-
   & #identity-box {
     margin-inline-end: 0 !important;
 
@@ -284,7 +278,7 @@
     outline-offset: var(--zen-urlbar-outline-offset) !important;
 
     @media -moz-pref("zen.theme.acrylic-urlbar") and (not (prefers-reduced-transparency: reduce))  {
-      backdrop-filter: var(--zen-backdrop-underlay) blur(40px) !important;
+      backdrop-filter: blur(40px) !important;
     }
   }
 
@@ -744,5 +738,95 @@
 @media not -moz-pref("zen.urlbar.show-contextual-id") {
   #userContext-icons {
     display: none;
+  }
+}
+
+#urlbar[zen-urlbar-notification][noresults]::after {
+  content: "";
+  display: block;
+  height: var(--zen-urlbar-notification-height);
+}
+
+#zen-urlbar-notification {
+  position: absolute;
+  inset: auto 0 0;
+  height: var(--zen-urlbar-notification-height);
+  gap: var(--zen-space-12);
+  padding-inline: var(--zen-space-16);
+  background-color: var(--zen-dialog-background);
+  background-image: linear-gradient(color-mix(in srgb, black 25%, transparent) 0 0);
+  font-size: var(--zen-font-size-13);
+  translate: 0 100%;
+  opacity: 0;
+  transition:
+    translate 0.3s cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 0.3s ease-out;
+
+  &[shown] {
+    translate: 0 0;
+    opacity: 1;
+  }
+
+  button {
+    appearance: none;
+    margin: 0;
+    padding: var(--zen-space-6) var(--zen-space-14) !important;
+    border: none;
+    border-radius: var(--zen-border-radius-8);
+    background-color: color-mix(in srgb, currentColor 10%, transparent);
+    color: inherit;
+    font-weight: var(--zen-font-weight-medium);
+    -moz-window-dragging: no-drag;
+
+    &:hover {
+      background-color: color-mix(in srgb, currentColor 16%, transparent);
+    }
+
+    &:focus-visible {
+      outline: var(--focus-outline);
+      outline-offset: var(--focus-outline-offset);
+    }
+  }
+}
+
+#zen-urlbar-notification-icon {
+  width: var(--icon-size);
+  height: var(--icon-size);
+  list-style-image: url("chrome://global/skin/icons/info.svg");
+  -moz-context-properties: fill;
+  fill: currentColor;
+  opacity: var(--zen-opacity-60);
+}
+
+#zen-urlbar-notification-title {
+  margin: 0;
+  font-weight: var(--font-weight-semibold);
+}
+
+#zen-urlbar-notification-description {
+  margin: 0;
+  opacity: var(--zen-opacity-60);
+}
+
+/* Sits under the window's own background, so it only shows where everything
+   above it is translucent, and gives the acrylic address bar something opaque
+   to blur on a see-through window. */
+#zen-urlbar-underlay {
+  display: none;
+  position: fixed;
+  z-index: -1;
+  pointer-events: none;
+  background-color: light-dark(white, black);
+  /* Matches #urlbar[breakout-extend], so the box needs no style read to
+     follow it. */
+  border-radius: var(--zen-border-radius-15);
+  /* Nothing inside it and its size is written from JS as the address bar
+     grows, so keep that out of the rest of the window's layout. */
+  contain: strict;
+
+  @media -moz-pref("zen.theme.acrylic-urlbar") and (not (prefers-reduced-transparency: reduce)) {
+    &[shown] {
+      display: block;
+    }
   }
 }

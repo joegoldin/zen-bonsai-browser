@@ -45,8 +45,16 @@ pictureinpicture-minimize-btn =
     .aria-label = Lleihau
     .tooltip = Lleihau
 zen-panel-ui-gradient-generator-custom-color = Lliw Cyfaddas
-zen-copy-current-url-confirmation = Wedi copïo'r URL cyfredol!
-zen-copy-current-url-as-markdown-confirmation = Wedi copïo'r URL cyfredol fel Markdown!
+zen-copy-urls-confirmation =
+    { $count ->
+        [1] Copïwyd yr URL cyfredol!
+       *[other] Copïwyd { $count } URL!
+    }
+zen-copy-urls-as-markdown-confirmation =
+    { $count ->
+        [1] Copïwyd yr URL cyfredol fel Markdown!
+       *[other] Copïwyd { $count } URL fel Markdown!
+    }
 zen-general-cancel-label = 
     .label = Na
 zen-general-confirm = 
@@ -58,9 +66,12 @@ zen-pinned-tab-edit-url-title = Golygu URL wedi'u Pinio
 zen-pinned-tab-edit-url-label = Rhowch y URL dylai'r tab pinio hwn bwyntio at:
 zen-tabs-renamed = Mae'r tab wedi cael ei ailenwi'n llwyddiannus!
 zen-background-tab-opened-toast = Tab cefndir newydd wedi'i agor!
+zen-zoom-changed-toast = { NUMBER($percentage, style: "percent") }
 zen-workspace-renamed-toast = Mae'r Man Gwaith wedi cael ei ailenwi'n llwyddiannus!
 zen-split-view-limit-toast = Methu ychwanegu mwy o baneli at y golwg hollt!
-zen-sidebar-drag-collapsed-toast = Sidebar hidden! Use <span>{ $shortcut }</span> to bring the sidebar back.
+zen-shortcut-blocked-toast = <span>{ $shortcut }</span> again to { $action }
+zen-shortcut-blocked-toast-default-action = use it in { -brand-short-name }
+zen-sidebar-drag-collapsed-toast = Bar ochr wedi'i guddio! Defnyddiwch <span>{ $shortcut }</span> i ddychwelyd y bar.
 zen-toggle-compact-mode-button = 
     .label = Modd Cryno
     .tooltiptext = Togglo Modd Cryno
@@ -104,21 +115,74 @@ zen-site-data-site-settings =
 zen-site-data-header-share = 
     .tooltiptext = Rhannu'r Dudalen Hon
 zen-site-data-header-boost = 
-    .tooltiptext = Create a Boost
+    .tooltiptext = Creu Hwb
 zen-site-data-header-reader-mode = 
     .tooltiptext = Mynd i'r Modd Darllenydd
 zen-site-data-header-screenshot = 
     .tooltiptext = Cymryd Llun Sgrin
 zen-site-data-header-bookmark = 
     .tooltiptext = Nodi'r Dudalen Hon
+zen-browser-toolbar = 
+    .aria-label = Page toolbar
+zen-browser-toolbar-url = 
+    .tooltiptext = Edit address
+zen-browser-toolbar-input = 
+    .aria-label = Address
+    .placeholder = Enter an address
+zen-browser-toolbar-portrait = 
+    .tooltiptext = Capture in Portrait Mode
+zen-browser-toolbar-screenshot = 
+    .tooltiptext = Take a screenshot
+zen-browser-toolbar-capture = 
+    .aria-label = Portrait capture
+zen-browser-toolbar-capture-plain = 
+    .tooltiptext = Plain background
+zen-browser-toolbar-capture-hue = 
+    .aria-label = Background color
+zen-browser-toolbar-capture-desktop = 
+    .tooltiptext = Desktop background
+zen-browser-toolbar-capture-copy = 
+    .label = Capture in Portrait Mode
+zen-browser-toolbar-capture-copied-toast = Screenshot copied to the clipboard!
+zen-browser-toolbar-menu-copy-url = 
+    .label = Copy URL
+    .accesskey = C
+zen-browser-toolbar-menu-manage-extensions = 
+    .label = Manage Extensions…
+    .accesskey = M
+zen-browser-toolbar-menu-show-full-url = 
+    .label = Show Full URL
+    .accesskey = S
+zen-browser-toolbar-menu-hide-full-url = 
+    .label = Hide Full URL
+    .accesskey = U
+zen-browser-toolbar-console = 
+    .tooltiptext = Open Web Console
+zen-browser-toolbar-network = 
+    .tooltiptext = Open Network panel
+zen-browser-toolbar-inspector = 
+    .tooltiptext = Open Inspector
+zen-browser-toolbar-site-info = 
+    .tooltiptext = Site information
+zen-browser-toolbar-rearrange = 
+    .tooltiptext = Drag to rearrange
+zen-browser-toolbar-layout = 
+    .tooltiptext = Split view layout
+zen-browser-toolbar-unsplit = 
+    .tooltiptext = Close Tab
 zen-urlbar-copy-url-button = 
     .tooltiptext = Copïo URL
 zen-site-data-setting-site-protection = Diogelu Rhag Tracio
+zen-site-data-setting-developer-mode = Developer Mode
 
 # Section: Feature callouts
 
 zen-site-data-panel-feature-callout-title = Cartref newydd ar gyfer ychwanegiadau, caniatâd, a mwy
 zen-site-data-panel-feature-callout-subtitle = Cliciwch yr eicon i reoli gosodiadau'r wefan, gweld manylion diogelwch, cael mynediad at estyniadau, a chyflawni gweithredoedd cyffredin.
+zen-developer-mode-callout-title = Developer Mode is on for this site
+zen-developer-mode-callout-subtitle = Local sites get this toolbar. You can turn it off for any site from its site info panel.
+zen-developer-mode-callout-disable = Turn Off for This Site
+zen-developer-mode-callout-keep = Keep It On
 zen-open-link-in-glance = 
     .label = Agor y Ddolen yn Cipolwg
     .accesskey = C
@@ -141,3 +205,24 @@ zen-window-sync-migration-dialog-learn-more = Dysgu Rhagor
 zen-window-sync-migration-dialog-accept = Iawn
 zen-appmenu-new-blank-window = 
     .label = Ffenestr wag newydd
+zen-appmenu-new-little-window = 
+    .label = Ffenestr Fach Newydd
+zen-little-window-open-in-space = Agor yn <b data-l10n-name="space">{ $space}</b>
+zen-little-window-open-in-new-window = Agor yn { -brand-short-name }
+zen-little-window-choose-space = 
+    .tooltiptext = Dewis Gofod
+zen-little-window-title = Little Zen
+zen-little-window-intro-title = Wedi agor yn <i data-l10n-name="name">Little Zen</i>
+zen-little-window-intro-description = Cliciwch “Agor yn” i symud y dudalen hon i ffenestr lawn, neu { $shortcut } i gau
+zen-little-window-shortcut-notice-title = 
+    .value = This shortcut opens Little { -brand-short-name } from any app.
+zen-little-window-shortcut-notice-title-key = 
+    .value = { $shortcut } opens Little { -brand-short-name } from any app.
+zen-little-window-shortcut-notice-description = 
+    .value = You can turn it off here, or later in Settings.
+zen-little-window-shortcut-notice-turn-off = 
+    .label = Turn Off
+zen-little-window-shortcut-notice-dismiss = 
+    .label = Dismiss
+zen-little-window-download-source = 
+    .value = O { $host }
