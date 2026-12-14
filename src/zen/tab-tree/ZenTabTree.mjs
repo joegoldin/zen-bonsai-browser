@@ -53,6 +53,7 @@ class nsZenTabTree extends nsZenDOMOperatedFeature {
   }
 
   #initEventListeners() {
+    window.addEventListener("popupshowing", this);
     window.addEventListener("TabOpen", this);
     window.addEventListener("TabClose", this);
     window.addEventListener("TabMove", this);
@@ -688,6 +689,76 @@ class nsZenTabTree extends nsZenDOMOperatedFeature {
       this.reindex(root);
     }
     this.#onTreeChanged(node);
+  }
+
+  #branchTabs(root) {
+    return [root, ...this.getDescendants(root)]
+      .flatMap(node => (this.#isSplitGroup(node) ? [...node.tabs] : [node]))
+      .filter(tab => tab.isConnected && !tab.closing);
+  }
+
+  on_popupshowing({ target: menu }) {
+    if (menu.id !== "tabContextMenu") {
+      return;
+    }
+    const tab = TabContextMenu.contextTab;
+    const root = this.#nodeOf(tab);
+    if (
+      !tab ||
+      tab.multiselected ||
+      !this.isTreeEligible(root) ||
+      !root.hasAttribute("zen-tree-parent")
+    ) {
+      return;
+    }
+
+    // Insert after Firefox arranges the menu, and remove these dynamic items
+    // before it can rearrange the next popup. Capture the clicked branch, not
+    // the selection: popuphidden clears TabContextMenu.contextTab.
+    const addAction = (id, anchor, action) => {
+      const item = document.createXULElement("menuitem");
+      item.id = `context_zen-${id}-tree`;
+      document.l10n.setAttributes(item, `tab-context-zen-${id}-tree`);
+      item.addEventListener("command", () => {
+        if (
+          root.isConnected &&
+          this.isTreeEligible(root) &&
+          this.getChildren(root).length
+        ) {
+          action(this.#branchTabs(root));
+        }
+      });
+      document.getElementById(anchor).after(item);
+      return item;
+    };
+    const close = addAction("close", "context_closeTab", tabs => {
+      if (
+        gBrowser.warnAboutClosingTabs(
+          tabs.length,
+          gBrowser.constructor.closingTabsEnum.MULTI_SELECTED
+        )
+      ) {
+        gBrowser.removeTabs(tabs);
+      }
+    });
+    const unloadable = t => t.linkedPanel && t.linkedBrowser?.isRemoteBrowser;
+    const unload = addAction("unload", "context_unloadTab", tabs => {
+      const loaded = tabs.filter(unloadable);
+      if (loaded.length) {
+        gBrowser.explicitUnloadTabs(loaded);
+      }
+    });
+    unload.disabled = !this.#branchTabs(root).some(unloadable);
+    // The popup can be outside the document's automatic translation roots.
+    document.l10n.translateElements([close, unload]).catch(console.error);
+    const cleanup = event => {
+      if (event.target === menu) {
+        menu.removeEventListener("popuphidden", cleanup);
+        close.remove();
+        unload.remove();
+      }
+    };
+    menu.addEventListener("popuphidden", cleanup);
   }
 
   on_TabOpen(event) {

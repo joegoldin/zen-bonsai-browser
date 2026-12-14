@@ -55,6 +55,10 @@ add_task(async function test_tree_appearance() {
       await SpecialPowers.pushPrefEnv({
         set: [["zen.tab-tree.guides", style]],
       });
+      await TestUtils.waitForCondition(
+        () => guide().borderInlineStartStyle === "solid",
+        `${style} guide appears after the media query updates`
+      );
       Assert.equal(guide().borderInlineStartStyle, "solid", style);
       Assert.equal(
         guide().borderBottomStyle,
@@ -62,11 +66,70 @@ add_task(async function test_tree_appearance() {
       );
       Assert.equal(guide().borderEndStartRadius !== "0px", style === "rounded");
       await SpecialPowers.popPrefEnv();
+      await TestUtils.waitForCondition(
+        () => guide().borderInlineStartStyle === "none",
+        "turning guides off removes the connector"
+      );
     }
     gZenTabTree.detachTab(child);
     Assert.ok(!tint().includes("defaultFavicon"), "detached tab loses tint");
   } finally {
     await SpecialPowers.flushPrefEnv();
     await cleanupTabs(child, parent);
+  }
+});
+
+add_task(async function test_tree_preferences() {
+  const tab = BrowserTestUtils.addTab(gBrowser, "about:preferences#appearance");
+  try {
+    const initialized = BrowserTestUtils.waitForEvent(
+      tab.linkedBrowser,
+      "Initialized",
+      true
+    );
+    gBrowser.selectedTab = tab;
+    await initialized;
+    const doc = tab.linkedBrowser.contentDocument;
+    const group = await TestUtils.waitForCondition(
+      () => doc.querySelector('setting-group[groupid="zenTabTree"]'),
+      "tree controls on Appearance"
+    );
+    Assert.equal(
+      group.previousElementSibling.getAttribute("groupid"),
+      "appearance",
+      "below Website appearance"
+    );
+    const picker = await TestUtils.waitForCondition(
+      () => doc.getElementById("setting-control-zenTreeGuides")?.controlEl,
+      "guide picker"
+    );
+    const toggle = await TestUtils.waitForCondition(
+      () => doc.getElementById("setting-control-zenTreeColorize")?.controlEl,
+      "color toggle"
+    );
+    Assert.equal(
+      picker.querySelectorAll("moz-visual-picker-item").length,
+      4,
+      "four choices including off"
+    );
+    Assert.ok(
+      picker.checkVisibility() && toggle.checkVisibility(),
+      "both settings visible"
+    );
+    const rounded = doc.getElementById("zen-tree-guides-rounded");
+    rounded.click();
+    await TestUtils.waitForCondition(
+      () => Services.prefs.getStringPref("zen.tab-tree.guides") === "rounded",
+      "picker writes preference"
+    );
+    toggle.click();
+    await TestUtils.waitForCondition(
+      () => Services.prefs.getBoolPref("zen.tab-tree.colorize"),
+      "toggle writes preference"
+    );
+  } finally {
+    Services.prefs.clearUserPref("zen.tab-tree.guides");
+    Services.prefs.clearUserPref("zen.tab-tree.colorize");
+    await BrowserTestUtils.removeTab(tab);
   }
 });

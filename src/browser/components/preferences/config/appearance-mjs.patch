@@ -1,8 +1,17 @@
 diff --git a/browser/components/preferences/config/appearance.mjs b/browser/components/preferences/config/appearance.mjs
-index 7675fab2253d0e962b3a2d5b9e7e4028d8dcf8fc..f35f6bd2038a3173ac05bb96e19041dd8b422e10 100644
+index 7675fab2253d0e962b3a2d5b9e7e4028d8dcf8fc..817e6b911ff3506c917d4443a8b41ec22cd21b5c 100644
 --- a/browser/components/preferences/config/appearance.mjs
 +++ b/browser/components/preferences/config/appearance.mjs
-@@ -259,6 +259,9 @@ Preferences.addSetting({
+@@ -56,6 +56,8 @@
+ }
+
+ Preferences.addAll([
++  { id: "zen.tab-tree.guides", type: "string" },
++  { id: "zen.tab-tree.colorize", type: "bool" },
+   { id: "layout.css.prefers-color-scheme.content-override", type: "int" },
+   { id: PREF_UI_DENSITY, type: "int" },
+   { id: "browser.touchmode.auto", type: "bool" },
+@@ -259,6 +261,9 @@ Preferences.addSetting({
    },
  });
 
@@ -12,7 +21,7 @@ index 7675fab2253d0e962b3a2d5b9e7e4028d8dcf8fc..f35f6bd2038a3173ac05bb96e19041dd
  SettingGroupManager.registerGroups({
    appearance: {
      l10nId: "appearance-group2",
-@@ -311,6 +314,31 @@ SettingGroupManager.registerGroups({
+@@ -311,6 +316,31 @@ SettingGroupManager.registerGroups({
        },
      ],
    },

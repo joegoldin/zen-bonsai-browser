@@ -131,37 +131,36 @@ tab-group[split-view-group][zen-tree-nest-target] {
 }
 
 /* Draw in the indentation gutter so guides never change the drop geometry. */
-:root[zen-sidebar-expanded="true"]
-  :is(.tabbrowser-tab, tab-group[split-view-group])[zen-tree-parent-id] {
-  @media (-moz-pref("zen.tab-tree.guides", "lines")),
-    (-moz-pref("zen.tab-tree.guides", "elbows")),
-    (-moz-pref("zen.tab-tree.guides", "rounded")) {
+@media (-moz-pref("zen.tab-tree.guides", "lines")),
+  (-moz-pref("zen.tab-tree.guides", "elbows")),
+  (-moz-pref("zen.tab-tree.guides", "rounded")) {
+  :root[zen-sidebar-expanded="true"] #tabbrowser-tabs [zen-tree-parent-id] {
     position: relative;
-
-    &::before {
-      content: "";
-      position: absolute;
-      pointer-events: none;
-      inset-inline-start: calc(-1 * var(--zen-space-6));
-      inset-block: 0;
-      width: var(--zen-size-6);
-      opacity: var(--zen-opacity-45);
-      border-inline-start: 1px solid currentColor;
-    }
   }
 
-  @media (-moz-pref("zen.tab-tree.guides", "elbows")),
-    (-moz-pref("zen.tab-tree.guides", "rounded")) {
-    &::before {
-      inset-block-end: 50%;
-      border-block-end: 1px solid currentColor;
-    }
+  :root[zen-sidebar-expanded="true"] #tabbrowser-tabs [zen-tree-parent-id]::before {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    inset-inline-start: calc(-1 * var(--zen-space-6));
+    inset-block: 0;
+    width: var(--zen-size-6);
+    opacity: var(--zen-opacity-45);
+    border-inline-start: 1px solid currentColor;
   }
+}
 
-  @media (-moz-pref("zen.tab-tree.guides", "rounded")) {
-    &::before {
-      border-end-start-radius: var(--zen-border-radius-6);
-    }
+@media (-moz-pref("zen.tab-tree.guides", "elbows")),
+  (-moz-pref("zen.tab-tree.guides", "rounded")) {
+  :root[zen-sidebar-expanded="true"] #tabbrowser-tabs [zen-tree-parent-id]::before {
+    inset-block-end: 50%;
+    border-block-end: 1px solid currentColor;
+  }
+}
+
+@media (-moz-pref("zen.tab-tree.guides", "rounded")) {
+  :root[zen-sidebar-expanded="true"] #tabbrowser-tabs [zen-tree-parent-id]::before {
+    border-end-start-radius: var(--zen-border-radius-6);
   }
 }
 
