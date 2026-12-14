@@ -266,7 +266,6 @@ class nsZenTabTree extends nsZenDOMOperatedFeature {
   }
 
   #applyIndent(node, level) {
-    node.style.setProperty("--zen-tree-step", `${this.#indentStep}px`);
     node.style.setProperty(
       "--zen-folder-indent",
       `${level * this.#indentStep}px`
@@ -665,7 +664,6 @@ class nsZenTabTree extends nsZenDOMOperatedFeature {
     node.removeAttribute?.("zen-tree-collapsed");
     node.removeAttribute?.("zen-tree-hidden");
     node.style?.removeProperty("--zen-folder-indent");
-    node.style?.removeProperty("--zen-tree-step");
     node.style?.removeProperty("--zen-tree-icon");
     this.#updateTwisty(node);
   }

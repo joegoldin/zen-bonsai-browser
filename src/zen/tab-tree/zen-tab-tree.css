@@ -142,10 +142,10 @@ tab-group[split-view-group][zen-tree-nest-target] {
       content: "";
       position: absolute;
       pointer-events: none;
-      inset-inline-start: calc(-0.5 * var(--zen-tree-step));
+      inset-inline-start: calc(-1 * var(--zen-space-6));
       inset-block: 0;
-      width: calc(0.5 * var(--zen-tree-step));
-      opacity: 0.45;
+      width: var(--zen-size-6);
+      opacity: var(--zen-opacity-45);
       border-inline-start: 1px solid currentColor;
     }
   }
@@ -160,12 +160,12 @@ tab-group[split-view-group][zen-tree-nest-target] {
 
   @media (-moz-pref("zen.tab-tree.guides", "rounded")) {
     &::before {
-      border-end-start-radius: calc(0.5 * var(--zen-tree-step));
+      border-end-start-radius: var(--zen-border-radius-6);
     }
   }
 }
 
-@media -moz-pref("zen.tab-tree.colorize") and (forced-colors: none) {
+@media (-moz-pref("zen.tab-tree.colorize")) and (forced-colors: none) {
   #tabbrowser-tabs :is([zen-tree-parent], [zen-tree-parent-id]) .tab-background {
     overflow: hidden;
     position: relative;
@@ -177,7 +177,7 @@ tab-group[split-view-group][zen-tree-nest-target] {
       inset: -50%;
       background: var(--zen-tree-icon, none) center / contain repeat;
       filter: blur(20px);
-      opacity: 0.28;
+      opacity: var(--zen-opacity-30);
     }
   }
 }
