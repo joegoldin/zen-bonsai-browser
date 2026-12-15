@@ -58,6 +58,14 @@ increments for fork-only fixes between upstream releases. It lands in the git
 tag and in `zen-version` in `nix/zen-browser.nix`, which is hand-maintained
 because Zen's version lives in its release tag rather than a tracked file.
 
+Before switching from Twilight to stable, compare the new version against the
+live feed with Firefox’s `Services.vc.compare`. Firefox sorts `1.26b` before
+`1.26t`. The `scripts/bonsai_versions.json` entry for `1.26b-bonsai.2` maps it
+to `1.26.0b-bonsai.2` for the compiled application, MAR header, update XML
+`appVersion` and Linux packages. Keep the original tag for `displayVersion`,
+release URLs and `bonsai_mar.py --version`. Add a matching entry for any later
+`1.26b` rebuild. Verify upgrades from the currently published binaries.
+
 ## Firefox version used by add-ons
 
 Keep `ZEN_FIREFOX_VERSION` equal to `surfer.json`'s Firefox base version, not

@@ -13,6 +13,12 @@ import zipfile
 from pathlib import Path
 
 
+if __package__:
+    from .bonsai_mar import app_version
+else:
+    from bonsai_mar import app_version
+
+
 class BuildIdentityError(ValueError):
     pass
 
@@ -23,8 +29,9 @@ def validate_identity(output, application, platform):
         raise BuildIdentityError(
             "Executable did not return version and two build IDs with --full-version"
         )
-    version = application.get("App", "Version", fallback="")
-    if match[1] != version:
+    # --full-version reports MOZ_APP_VERSION_DISPLAY, not MOZ_APP_VERSION.
+    version = match[1]
+    if app_version(version) != application.get("App", "Version", fallback=""):
         raise BuildIdentityError("Executable and application.ini version do not match")
     identities = (
         match[2],

@@ -26,7 +26,8 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts/bonsai_mar.py"
-VERSION = "1.25t-bonsai.1"
+VERSION = "1.26b-bonsai.2"
+APP_VERSION = "1.26.0b-bonsai.2"
 FIREFOX_VERSION = json.loads((ROOT / "surfer.json").read_text())["version"]["version"]
 PAYLOAD = b"Bonsai disposable MAR test payload\n"
 
@@ -84,7 +85,7 @@ class BonsaiMarTests(unittest.TestCase):
             "-H",
             "release",
             "-V",
-            VERSION,
+            APP_VERSION,
             "-C",
             str(cls.directory),
             "-c",
@@ -268,7 +269,7 @@ class BonsaiMarTests(unittest.TestCase):
         for platform in ("linux", "windows", "macos"):
             shutil.copyfile(self.signed, self.artifacts / f"{platform}.mar")
             (self.artifacts / f"{platform}.application.ini").write_text(
-                f"[App]\nName=Zen Bonsai\nVersion={VERSION}\nBuildID=20261109010101\n"
+                f"[App]\nName=Zen Bonsai\nVersion={APP_VERSION}\nBuildID=20261109010101\n"
                 "[AppUpdate]\nURL=https://updates.zen-bonsai.dev/updates/browser/%BUILD_TARGET%/%CHANNEL%/update.xml\n"
             )
             (self.artifacts / f"{platform}.platform.ini").write_text(
@@ -289,7 +290,8 @@ class BonsaiMarTests(unittest.TestCase):
         self.assertIn(f"/releases/{VERSION}/macos-aarch64/", mac_patch.attrib["URL"])
         for name in index["xml_files"]:
             update = ET.parse(output / name).getroot().find("update")
-            self.assertEqual(update.attrib["appVersion"], VERSION)
+            self.assertEqual(update.attrib["appVersion"], APP_VERSION)
+            self.assertEqual(update.attrib["displayVersion"], VERSION)
             self.assertEqual(update.attrib["platformVersion"], FIREFOX_VERSION)
             self.assertEqual(update.attrib["buildID"], "20261109010101")
             patch = update.find("patch")
@@ -328,7 +330,7 @@ class BonsaiMarTests(unittest.TestCase):
     def test_bundle_rejects_application_version_mismatch(self):
         self.make_artifacts()
         path = self.artifacts / "windows.application.ini"
-        path.write_text(path.read_text().replace(VERSION, "160.0"))
+        path.write_text(path.read_text().replace(APP_VERSION, VERSION))
         with self.assertRaisesRegex(Exception, "version"):
             self.bundle(self.work / "bundle")
 
@@ -462,7 +464,7 @@ class BonsaiMarTests(unittest.TestCase):
             env=dict(
                 os.environ,
                 MAR=str(self.signmar),
-                MOZ_PRODUCT_VERSION=VERSION,
+                MOZ_PRODUCT_VERSION=APP_VERSION,
                 MAR_CHANNEL_ID="release",
             ),
             capture_output=True,
@@ -479,6 +481,7 @@ class BonsaiMarTests(unittest.TestCase):
         scripts = isolated / "scripts"
         scripts.mkdir(parents=True)
         shutil.copyfile(SCRIPT, scripts / "bonsai_mar.py")
+        shutil.copyfile(ROOT / "scripts/bonsai_versions.json", scripts / "bonsai_versions.json")
         shutil.copyfile(
             ROOT / "scripts/bonsai_publish.py", scripts / "bonsai_publish.py"
         )

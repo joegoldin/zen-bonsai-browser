@@ -286,6 +286,8 @@ jobs:
           VERSION: ${{ inputs.version }}
         run: |
           set -euo pipefail
+          # Package managers must also see an upgrade from 1.26t to 1.26b.
+          VERSION=$(python3 -c 'import os; from scripts.bonsai_mar import app_version; print(app_version(os.environ["VERSION"]))')
           # Both halves of the split below are meaningless unless VERSION has
           # the documented shape. Without this check a bare "1.21.9b" splits
           # into version=1.21.9b iteration=1.21.9b and builds happily.

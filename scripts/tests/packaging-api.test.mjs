@@ -11,6 +11,7 @@ import vm from "node:vm";
 import { test } from "node:test";
 import ts from "typescript";
 import {
+  patchAppVersion,
   patchSurferPackaging,
   patchSurferWindowsPaths,
 } from "../patch-surfer-package.mjs";
@@ -36,6 +37,19 @@ assert.ok(
 
 test("the compatibility patch is idempotent on the installed dependency", () => {
   assert.equal(patchSurferPackaging(source), source);
+});
+
+test("only the internal Surfer version is mapped, exactly once", () => {
+  const build = readFileSync(
+    require.resolve("@zen-browser/surfer/dist/commands/build.js"),
+    "utf8",
+  );
+  const patch = (text) =>
+    patchAppVersion(text, "'browser/config/version.txt'), ", ");");
+  assert.equal(patch(build), build);
+  assert.match(build, /version_display\.txt'\), version\);/);
+  assert.throws(() => patch(""), /Expected one/);
+  assert.throws(() => patch(build + build), /Expected one/);
 });
 
 test("an unfamiliar packaging caller fails closed", () => {
@@ -81,7 +95,13 @@ for (const platform of ["linux", "win32"]) {
         ? String.raw`D:\bonsai\engine\objects`
         : path.resolve("artifacts/packaging-contract/objects");
     const context = vm.createContext({
-      process: { platform, surferPlatform: platform, env: {} },
+      require,
+      process: {
+        platform,
+        surferPlatform: platform,
+        env: {},
+        cwd: process.cwd,
+      },
       node_path_1: paths,
       constants_1: { DIST_DIR: dist, OBJ_DIR: objects, ENGINE_DIR: "engine" },
       __1: { config: { binaryName: "zen" } },
@@ -119,6 +139,11 @@ for (const platform of ["linux", "win32"]) {
     ]);
     assert.equal(dispatched.options.env.MAR_CHANNEL_ID, "release");
     assert.equal(dispatched.options.env.MOZ_PRODUCT_VERSION, "1.25t-bonsai.1");
+    await context.createMarFile("1.26b-bonsai.2", "release", {});
+    assert.equal(
+      dispatched.options.env.MOZ_PRODUCT_VERSION,
+      "1.26.0b-bonsai.2",
+    );
   });
 }
 

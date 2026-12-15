@@ -40,7 +40,9 @@ if (-not (Test-Path -LiteralPath $application)) {
     throw 'The full installer did not create zen.exe in the requested user-writable directory.'
 }
 $ini = Get-Content -LiteralPath (Join-Path $target 'application.ini') -Raw
-if ($ini -notmatch ('(?m)^Version=' + [regex]::Escape($env:BONSAI_VERSION) + '\r?$')) {
+$versions = Get-Content -Raw -LiteralPath "$PSScriptRoot/../bonsai_versions.json" | ConvertFrom-Json -AsHashtable
+$appVersion = $versions[$env:BONSAI_VERSION] ?? $env:BONSAI_VERSION
+if ($ini -notmatch ('(?m)^Version=' + [regex]::Escape($appVersion) + '\r?$')) {
     throw 'The installed application version does not match the requested Bonsai release.'
 }
 if ($ini -match 'updates\.zen-browser\.app|github\.com/zen-browser/desktop') {
