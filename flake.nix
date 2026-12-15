@@ -1,103 +1,29 @@
 {
   description = "Zen Bonsai, an unofficial fork of Zen Browser with native tree-style tabs, built from source";
 
-  inputs = {
-    nixpkgs.url = "github:nixos/nixpkgs/nixos-26.05";
-    # Build inputs configure is strict about, where nixos-26.05 lags: cbindgen
-    # below 0.29.4, and nss below the version Firefox bundles (configure wants
-    # system nss >= security/nss/lib/nss/nss.h), and — on macOS — an Apple SDK
-    # below 26.5. nixpkgs bumped apple-sdk_26 to 26.5 in a81408d1
-    # (2026-05-17), after the 26.05 branch-off, and never backported it, so both
-    # nixos-26.05 and nixpkgs-26.05-darwin are stuck at 26.4 for the life of
-    # the release.
-    nixpkgs-newer.url = "github:NixOS/nixpkgs/806ae6af4159c4e7d03558ad683530510072de9a";
-  };
+  inputs.nixpkgs.url = "github:nixos/nixpkgs/nixos-26.11";
 
   outputs =
-    {
-      self,
-      nixpkgs,
-      nixpkgs-newer,
-    }:
+    { self, nixpkgs }:
     let
       systems = [
         "x86_64-linux"
         "aarch64-linux"
         "aarch64-darwin"
-        "x86_64-darwin"
       ];
       forAllSystems = nixpkgs.lib.genAttrs systems;
 
-      # An overlay rather than extraNativeBuildInputs entries: buildMozillaMach
-      # (and mach's own configure, which the lint app also runs) reach for
-      # rust-cbindgen and nss_latest themselves, so they have to be replaced at
-      # the pkgs level for configure to see the newer ones.
-      #
-      # nss_latest is built by the *pinned* nixpkgs from the newer pin's
-      # expression, like apple-sdk_26 below, not taken wholesale. It is a
-      # runtime library: nixpkgs-newer's build links libsoftokn3 against that
-      # pin's sqlite, which needs a newer glibc than the one Zen runs on, so the
-      # softoken fails to dlopen, NSS never initialises and every https load
-      # fails with "doesn't know how to communicate with the server".
-      # rust-cbindgen only runs at build time, so the newer pin's is fine.
-      pkgsFor =
-        system:
-        import nixpkgs {
-          inherit system;
-          overlays = [
-            (final: _prev: {
-              inherit (nixpkgs-newer.legacyPackages.${system}) rust-cbindgen;
-              nss_latest = final.callPackage (import "${nixpkgs-newer}/pkgs/development/libraries/nss/generic.nix"
-                {
-                  # Firefox 161 requires 3.133; keep building against the base sqlite.
-                  version = "3.133";
-                  hash = "sha256-WPKNBJvMhoiMbs75qNkzhni57LBEuDamEuQ20HYh75I=";
-                  filename = "latest.nix";
-                  versionRegex = "NSS_(\\d+)_(\\d+)(?:_(\\d+))?_RTM";
-                }
-              ) { };
-            })
-          ];
-        };
     in
     {
       packages = forAllSystems (
         system:
         let
-          pkgs = pkgsFor system;
+          pkgs = nixpkgs.legacyPackages.${system};
           # `self` is the fork tree itself — the thing the build patches into the
           # Firefox source — so building this flake builds whatever commit is
           # referenced (locally: the checkout; from dotfiles: the pinned rev).
           zen-bonsai-browser-unwrapped = pkgs.callPackage ./nix/package.nix {
             zen-src-tree = self;
-            # Keep this scoped to Zen: overlaying Fontconfig would rebuild
-            # the GTK/Pango dependency tree. 2.17.1 crashes in FcNameUnparse
-            # on valid host font data; 2.18.3 passes the same full-font probe.
-            fontconfig = pkgs.callPackage "${nixpkgs-newer}/pkgs/development/libraries/fontconfig" { };
-            # The 26.5 SDK macOS needs, built by the *pinned* nixpkgs rather
-            # than taken from nixpkgs-newer wholesale: apple-sdk's package.nix
-            # and setup-hooks/ are byte-identical between the two pins, so
-            # calling the newer file (which carries the newer
-            # metadata/versions.json) against our own package set yields 26.5
-            # without dragging a second nixpkgs' stdenv, libiconv and
-            # compiler-rt into the closure.
-            #
-            # Deliberately passed here rather than added to the overlay above.
-            # Much of the Darwin package set depends on apple-sdk_26 even
-            # though the stdenv's own default SDK is 14.4, so overlaying it
-            # rebuilds ~450 packages — cups, gnutls, unbound, sphinx and the
-            # rest of Firefox's Darwin buildInputs — from source with no cache
-            # hits. Scoped to this derivation (nix/package.nix forwards it into
-            # buildMozillaMach's `.override`), only Zen itself rebuilds, and
-            # its dependencies keep their cached 26.4-built outputs. That mix
-            # is fine: the SDK version governs the headers and stubs each
-            # package is compiled against, not a shared ABI.
-            #
-            # Never forced on Linux, where buildMozillaMach only reaches for
-            # the SDK inside its own `isDarwin` branch.
-            apple-sdk_26 = pkgs.callPackage "${nixpkgs-newer}/pkgs/by-name/ap/apple-sdk/package.nix" {
-              darwinSdkMajorVersion = "26";
-            };
           };
         in
         {
@@ -114,7 +40,7 @@
       # Hydra builds the Nix package, not the portable release artifacts.
       hydraJobs.browser = self.packages.x86_64-linux.zen-bonsai-browser-unwrapped;
 
-      formatter = forAllSystems (system: nixpkgs.legacyPackages.${system}.nixfmt-rfc-style);
+      formatter = forAllSystems (system: nixpkgs.legacyPackages.${system}.nixfmt);
 
       apps.x86_64-linux.windows-vm = {
         type = "app";
@@ -135,7 +61,7 @@
       # list mirrors it.
       apps.x86_64-linux.lint =
         let
-          pkgs = pkgsFor "x86_64-linux";
+          pkgs = nixpkgs.legacyPackages.x86_64-linux;
           # Native libraries Zen links against, for configure's pkg-config
           # checks. jemalloc is filtered out for the same reason devenv.nix
           # filters it from LD_LIBRARY_PATH: Firefox's copy exports malloc

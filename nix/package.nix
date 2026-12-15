@@ -4,10 +4,11 @@
 # buildMozillaMach rather than Zen's own `surfer` tool.
 {
   lib,
-  apple-sdk_26,
   buildMozillaMach,
   callPackage,
   fontconfig,
+  nspr,
+  nss_latest,
   stdenv,
   zen-src-tree,
 }:
@@ -18,7 +19,10 @@ let
     (buildMozillaMach {
       inherit (zen-browser-src) extraNativeBuildInputs extraPostPatch;
       pname = "zen-bonsai-browser";
-      allowAddonSideload = true;
+      # Keep the SDK local to Zen. Darwin's setup hook selects the newest SDK,
+      # including when buildMozillaMach starts supplying a newer one itself.
+      extraBuildInputs = lib.optional stdenv.hostPlatform.isDarwin (callPackage ./apple-sdk.nix { });
+
       applicationName = "Zen";
       binaryName = "zen";
       branding = "browser/branding/release";
@@ -32,7 +36,6 @@ let
         libName = "zen";
       };
       packageVersion = zen-browser-src.zen-version;
-      requireSigning = false;
       src = zen-browser-src.firefox-src;
       version = zen-browser-src.firefox-version;
 
@@ -49,32 +52,26 @@ let
       };
     }).override
       {
-        crashreporterSupport = false;
+        enableCrashReporter = false;
+        enableAddonSigning = false;
+        enableAddonSideload = true;
         enableOfficialBranding = false;
-        # Firefox >= 145 asks buildMozillaMach for apple-sdk_26, and configure
-        # rejects anything below 26.5 ("SDK version 26.4 is too old"), which is
-        # exactly what nixos-26.05 pins. The flake hands us a 26.5 build of it;
-        # overriding here rather than in an overlay keeps the swap scoped to
-        # this derivation instead of rebuilding the ~450 Darwin packages that
-        # also reference apple-sdk_26. Inert on Linux, where the SDK is never
-        # forced.
-        inherit apple-sdk_26 fontconfig;
-        # ltoSupport stays at buildMozillaMach's default (true on x86_64-linux):
+        # enableLTO stays at buildMozillaMach's default (true on x86_64-linux):
         # it wires up the LLVM/lld bintools. We only change the LTO *mode* below.
         #
         # PGO is off for now. On Firefox 157 the instrumented browser exits 1
         # during profileserver.py's profile-initialization run (the quit.html
         # load before profiling), failing every build since 1.22.3b. Turn it
         # back on once that is fixed.
-        pgoSupport = false;
+        enablePGO = false;
       };
 in
-# Full cross-LTO (--enable-lto=cross,full, what ltoSupport injects) links libxul
+# Full cross-LTO (--enable-lto=cross,full, what enableLTO injects) links libxul
 # in a single ~32 GB process and OOM-thrashed this 62 GB box for 14 h. Rewrite it
 # to thin cross-LTO: per-module, parallel, bounded link memory, for ~90-95% of
 # the runtime perf.
 assert lib.assertMsg (
-  !stdenv.isLinux || lib.versionAtLeast fontconfig.version "2.18.3"
+  !stdenv.hostPlatform.isLinux || lib.versionAtLeast fontconfig.version "2.18.3"
 ) "Zen Bonsai Linux builds require Fontconfig >= 2.18.3";
 # Nix owns application updates. Fail evaluation if a future nixpkgs pin
 # accidentally enables the browser's independent update mechanism.
@@ -87,11 +84,14 @@ base.overrideAttrs (old: {
   # Add-on updates and browser.runtime.getBrowserInfo need Firefox, not Bonsai.
   ZEN_FIREFOX_VERSION = zen-browser-src.firefox-version;
 
-  # Firefox 157 dropped the ffmpeg option (toolkit/moz.configure now enables
-  # it for every non-Android, non-Windows target), but buildMozillaMach still
-  # passes it, and configure rejects unknown options.
+  # Firefox checks system NSS against the version in its source tree. Build
+  # that copy and its matching NSPR so Firefox bumps don't need a second pin.
+  buildInputs = lib.subtractLists (lib.optionals stdenv.hostPlatform.isLinux [
+    nspr
+    nss_latest
+  ]) old.buildInputs;
   configureFlags = map (f: if f == "--enable-lto=cross,full" then "--enable-lto=cross,thin" else f) (
-    lib.remove "--enable-ffmpeg" old.configureFlags
+    lib.subtractLists [ "--with-system-nss" "--with-system-nspr" ] old.configureFlags
   );
 
   # zen-browser-flake's home-manager module installs the Sine bootloader by

@@ -177,13 +177,11 @@ pins the source archive URL and hash. Nix and the CI download wrapper use the
 same archive. Firefox 160 now uses Mozilla's final source release, whose SHA512
 matches the previously pinned candidate-build-1 archive.
 
-`flake.nix` keeps a second, newer nixpkgs for the versions configure insists
-on. The overlay uses the newer `rust-cbindgen` and builds its `nss_latest`
-expression against the base package set. Configure requires a system NSS at
-least as new as the one Firefox bundles; `nixos-26.05` is behind that. The macOS `apple-sdk_26` it also
-supplies will not catch up at all: 26.05 branched before nixpkgs bumped that to
-26.5 and never took the backport, so it stays at 26.4 for the life of the
-release.
+Bonsai uses `nixos-26.11`. To share your system’s nixpkgs, set
+`inputs.zen-src.inputs.nixpkgs.follows = "nixpkgs";` alongside the URL above.
+Run `nix flake update` to update both, or `nix flake update zen-src` to update
+only Bonsai. On Apple silicon, `nix/apple-sdk.nix` fetches SDK 27.3 from Apple
+if nixpkgs doesn’t yet provide the 27.2 minimum Firefox 162 requires.
 
 `devenv.nix` provides the development shell that `mach` and `npm run lint`
 need. Two details in it are load-bearing: jemalloc is filtered off
