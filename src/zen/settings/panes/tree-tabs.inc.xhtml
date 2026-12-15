@@ -1,0 +1,37 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at http://mozilla.org/MPL/2.0/.
+
+        <html:section id="zen-settings-pane-tree-tabs" class="zen-settings-pane" role="tabpanel" data-pane="tree-tabs" hidden="hidden">
+          <html:div class="zen-settings-group">
+            <html:h2 id="zen-tree-guides-label" data-l10n-id="zen-settings-window-tree-guides"/>
+            <html:div class="zen-settings-card">
+              <html:div class="zen-settings-row" id="zen-tree-guides" role="radiogroup" aria-labelledby="zen-tree-guides-label">
+                <html:label class="zen-settings-layout-option">
+                  <html:input type="radio" name="tree-guides" value="off" data-pref="zen.tab-tree.guides"/>
+                  <html:img src="chrome://browser/content/zen-images/tree-off.svg" alt=""/>
+                  <html:span class="zen-settings-row-text" data-l10n-id="zen-settings-window-tree-off"/>
+                </html:label>
+                <html:label class="zen-settings-layout-option">
+                  <html:input type="radio" name="tree-guides" value="lines" data-pref="zen.tab-tree.guides"/>
+                  <html:img src="chrome://browser/content/zen-images/tree-lines.svg" alt=""/>
+                  <html:span class="zen-settings-row-text" data-l10n-id="zen-settings-window-tree-lines"/>
+                </html:label>
+                <html:label class="zen-settings-layout-option">
+                  <html:input type="radio" name="tree-guides" value="elbows" data-pref="zen.tab-tree.guides"/>
+                  <html:img src="chrome://browser/content/zen-images/tree-elbows.svg" alt=""/>
+                  <html:span class="zen-settings-row-text" data-l10n-id="zen-settings-window-tree-elbows"/>
+                </html:label>
+                <html:label class="zen-settings-layout-option">
+                  <html:input type="radio" name="tree-guides" value="rounded" data-pref="zen.tab-tree.guides"/>
+                  <html:img src="chrome://browser/content/zen-images/tree-rounded.svg" alt=""/>
+                  <html:span class="zen-settings-row-text" data-l10n-id="zen-settings-window-tree-rounded"/>
+                </html:label>
+              </html:div>
+              <html:div class="zen-settings-row zen-settings-toggle-row">
+                <html:span class="zen-settings-row-text" data-l10n-id="zen-settings-window-tree-colorize"/>
+                <html:moz-toggle class="zen-settings-toggle" data-pref="zen.tab-tree.colorize"/>
+              </html:div>
+            </html:div>
+          </html:div>
+        </html:section>

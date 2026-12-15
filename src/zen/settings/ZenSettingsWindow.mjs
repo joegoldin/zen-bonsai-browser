@@ -35,6 +35,17 @@ class ZenSettingsPref {
     this.type = Services.prefs.getPrefType(this.name);
   }
 
+  get isRadio() {
+    return this.element.matches('input[type="radio"]');
+  }
+
+  get changeEvent() {
+    if (this.isRadio) {
+      return "change";
+    }
+    return this.isToggle ? "toggle" : "command";
+  }
+
   get isToggle() {
     return this.element.localName == "moz-toggle";
   }
@@ -78,6 +89,10 @@ class ZenSettingsPref {
       return;
     }
     const value = this.value;
+    if (this.isRadio) {
+      element.checked = element.value == String(value);
+      return;
+    }
     if (!this.isToggle) {
       element.value = String(value);
       return;
@@ -277,9 +292,7 @@ class nsZenSettingsWindow {
     for (const element of document.querySelectorAll("[data-pref]")) {
       const pref = new ZenSettingsPref(element);
       this.watchPrefs([pref.name], () => pref.render());
-      element.addEventListener(pref.isToggle ? "toggle" : "command", () =>
-        pref.commit()
-      );
+      element.addEventListener(pref.changeEvent, () => pref.commit());
     }
   }
 

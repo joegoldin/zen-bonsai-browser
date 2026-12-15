@@ -12,6 +12,7 @@ zen-settings-window-restart-note = Takes effect after restarting { -brand-short-
 zen-settings-window-pane-general = General
 zen-settings-window-pane-appearance = Appearance
 zen-settings-window-pane-tabs = Tabs
+zen-settings-window-pane-tree-tabs = Tree Style Tabs
 zen-settings-window-pane-containers = Containers
 zen-settings-window-pane-links = Links
 zen-settings-window-pane-search = Search
@@ -267,3 +268,12 @@ zen-settings-window-drag-from-content = Drag the window from the top of the page
 zen-settings-window-compact-flash-popup = Briefly show the toolbar when switching tabs in compact mode
 zen-settings-window-performance-header = Performance
 zen-settings-window-more-settings = More Settings…
+
+## Tree Style Tabs
+
+zen-settings-window-tree-guides = Indentation guides
+zen-settings-window-tree-off = Off
+zen-settings-window-tree-lines = Vertical lines
+zen-settings-window-tree-elbows = Elbows
+zen-settings-window-tree-rounded = Rounded
+zen-settings-window-tree-colorize = Tint each tree with its parent tab’s icon color

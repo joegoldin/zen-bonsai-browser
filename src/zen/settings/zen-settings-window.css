@@ -858,6 +858,12 @@
   }
 }
 
+#zen-tree-guides {
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--zen-space-4);
+}
+
 .zen-settings-layout-option {
   appearance: none;
   box-sizing: border-box;
@@ -892,6 +898,14 @@
 
   &:hover > img {
     outline-color: var(--zen-settings-separator-color);
+  }
+
+  & > input {
+    order: 1;
+  }
+
+  & > input:checked + img {
+    outline-color: var(--color-accent-primary);
   }
 
   &[aria-checked="true"] {

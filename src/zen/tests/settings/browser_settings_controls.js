@@ -36,6 +36,67 @@ add_task(async function test_every_control_has_a_real_pref_and_label() {
   await BrowserTestUtils.closeWindow(win);
 });
 
+add_task(async function test_tree_style_tabs_from_preferences() {
+  const guides = "zen.tab-tree.guides";
+  const colorize = "zen.tab-tree.colorize";
+  await SpecialPowers.pushPrefEnv({
+    set: [
+      [guides, "rounded"],
+      [colorize, true],
+    ],
+  });
+  const tab = BrowserTestUtils.addTab(gBrowser, "about:preferences#appearance");
+  try {
+    const initialized = BrowserTestUtils.waitForEvent(
+      tab.linkedBrowser,
+      "Initialized",
+      true
+    );
+    gBrowser.selectedTab = tab;
+    await initialized;
+    const prefs = tab.linkedBrowser.contentDocument;
+    const win = await openSettingsWindow(() =>
+      prefs.getElementById("category-zen-settings").click()
+    );
+    const doc = win.document;
+    const category = doc.querySelector(
+      '.zen-settings-category[data-pane="tree-tabs"]'
+    );
+    is(
+      category.previousElementSibling.dataset.pane,
+      "tabs",
+      "Listed after Tabs"
+    );
+    ok(category.textContent.trim(), "Tree Style Tabs has a label");
+    category.click();
+    ok(isPaneShown(win, "tree-tabs"), "Tree Style Tabs opens from the sidebar");
+    const choices = doc.querySelectorAll("#zen-tree-guides input");
+    const toggle = toggleFor(win, colorize);
+    is(choices.length, 4, "Four guide previews including Off");
+    ok(choices[3].checked && toggle.pressed, "Reads the existing preferences");
+    for (const choice of choices) {
+      const label = choice.closest("label");
+      ok(label.textContent.trim(), `${choice.value} has a label`);
+      const preview = label.querySelector("img");
+      await preview.decode();
+      ok(preview.checkVisibility(), `${choice.value} preview is visible`);
+      label.click();
+      is(Services.prefs.getStringPref(guides), choice.value, "Selection saved");
+    }
+    await clickToggle(toggle);
+    ok(!Services.prefs.getBoolPref(colorize), "Tint change saved");
+    prefs.getElementById("zen-tree-guides-elbows").click();
+    await TestUtils.waitForCondition(
+      () => choices[2].checked,
+      "Appearance updates the open Tree Style Tabs pane"
+    );
+  } finally {
+    await closeSettingsWindows();
+    await BrowserTestUtils.removeTab(tab);
+    await SpecialPowers.popPrefEnv();
+  }
+});
+
 add_task(async function test_toggles_follow_and_set_prefs() {
   await SpecialPowers.pushPrefEnv({
     set: [
