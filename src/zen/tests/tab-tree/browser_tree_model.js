@@ -30,3 +30,106 @@ add_task(async function test_eligibility_and_level() {
   b._zenTreeParent = null;
   await cleanupTabs(a, b);
 });
+
+add_task(async function test_tree_appearance() {
+  const parent = await addNormalTab();
+  const child = await addNormalTab();
+  try {
+    parent.setAttribute(
+      "image",
+      "chrome://global/skin/icons/defaultFavicon.svg"
+    );
+    gZenTabTree.nestTab(child, parent);
+    const background = child.querySelector(".tab-background");
+    const tint = () => getComputedStyle(background, "::after").backgroundImage;
+    const guide = () => getComputedStyle(child, "::before");
+    Assert.equal(Services.prefs.getStringPref("zen.tab-tree.guides"), "off");
+    Assert.ok(!Services.prefs.getBoolPref("zen.tab-tree.colorize"));
+    Assert.ok(!tint().includes("defaultFavicon"), "no default tint");
+    await SpecialPowers.pushPrefEnv({ set: [["zen.tab-tree.colorize", true]] });
+    await TestUtils.waitForCondition(
+      () => tint().includes("defaultFavicon"),
+      "child uses the root icon"
+    );
+    for (const style of ["lines", "elbows", "rounded"]) {
+      await SpecialPowers.pushPrefEnv({
+        set: [["zen.tab-tree.guides", style]],
+      });
+      await TestUtils.waitForCondition(
+        () => guide().borderInlineStartStyle === "solid",
+        `${style} guide appears after the media query updates`
+      );
+      Assert.equal(guide().borderInlineStartStyle, "solid", style);
+      Assert.equal(
+        guide().borderBottomStyle,
+        style === "lines" ? "none" : "solid"
+      );
+      Assert.equal(guide().borderEndStartRadius !== "0px", style === "rounded");
+      await SpecialPowers.popPrefEnv();
+      await TestUtils.waitForCondition(
+        () => guide().borderInlineStartStyle === "none",
+        "turning guides off removes the connector"
+      );
+    }
+    gZenTabTree.detachTab(child);
+    Assert.ok(!tint().includes("defaultFavicon"), "detached tab loses tint");
+  } finally {
+    await SpecialPowers.flushPrefEnv();
+    await cleanupTabs(child, parent);
+  }
+});
+
+add_task(async function test_tree_preferences() {
+  const tab = BrowserTestUtils.addTab(gBrowser, "about:preferences#appearance");
+  try {
+    const initialized = BrowserTestUtils.waitForEvent(
+      tab.linkedBrowser,
+      "Initialized",
+      true
+    );
+    gBrowser.selectedTab = tab;
+    await initialized;
+    const doc = tab.linkedBrowser.contentDocument;
+    const group = await TestUtils.waitForCondition(
+      () => doc.querySelector('setting-group[groupid="zenTabTree"]'),
+      "tree controls on Appearance"
+    );
+    Assert.equal(
+      group.previousElementSibling.getAttribute("groupid"),
+      "appearance",
+      "below Website appearance"
+    );
+    const picker = await TestUtils.waitForCondition(
+      () => doc.getElementById("setting-control-zenTreeGuides")?.controlEl,
+      "guide picker"
+    );
+    const toggle = await TestUtils.waitForCondition(
+      () => doc.getElementById("setting-control-zenTreeColorize")?.controlEl,
+      "color toggle"
+    );
+    Assert.equal(
+      picker.querySelectorAll("moz-visual-picker-item").length,
+      4,
+      "four choices including off"
+    );
+    Assert.ok(
+      picker.checkVisibility() && toggle.checkVisibility(),
+      "both settings visible"
+    );
+    const rounded = doc.getElementById("zen-tree-guides-rounded");
+    rounded.click();
+    await TestUtils.waitForCondition(
+      () => Services.prefs.getStringPref("zen.tab-tree.guides") === "rounded",
+      "picker writes preference"
+    );
+    toggle.click();
+    await TestUtils.waitForCondition(
+      () => Services.prefs.getBoolPref("zen.tab-tree.colorize"),
+      "toggle writes preference"
+    );
+  } finally {
+    Services.prefs.clearUserPref("zen.tab-tree.guides");
+    Services.prefs.clearUserPref("zen.tab-tree.colorize");
+    await BrowserTestUtils.removeTab(tab);
+  }
+});

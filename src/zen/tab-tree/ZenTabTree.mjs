@@ -53,6 +53,7 @@ class nsZenTabTree extends nsZenDOMOperatedFeature {
   }
 
   #initEventListeners() {
+    window.addEventListener("popupshowing", this);
     window.addEventListener("TabOpen", this);
     window.addEventListener("TabClose", this);
     window.addEventListener("TabMove", this);
@@ -61,6 +62,9 @@ class nsZenTabTree extends nsZenDOMOperatedFeature {
     window.addEventListener("TabUngrouped", this);
     window.addEventListener("SSWindowStateReady", this);
     window.addEventListener("SSTabRestored", this);
+    window.addEventListener("AfterWorkspacesSessionRestore", this);
+    window.addEventListener("ZenWorkspacesUIUpdate", this);
+    window.addEventListener("ZenTabIconChanged", this);
   }
 
   handleEvent(aEvent) {
@@ -196,6 +200,7 @@ class nsZenTabTree extends nsZenDOMOperatedFeature {
   }
 
   reindex(root) {
+    const icon = this.#treeIcon(this.#rootOf(root));
     const apply = (node, level, hidden) => {
       node._zenTreeLevel = level;
       this.#applyIndent(node, level);
@@ -218,12 +223,47 @@ class nsZenTabTree extends nsZenDOMOperatedFeature {
         node.removeAttribute("zen-tree-parent-id");
       }
       this.#updateTwisty(node);
+      this.#setTreeIcon(node, icon);
       const childHidden = hidden || !!node._zenTreeCollapsed;
       for (const child of this.getChildren(node)) {
         apply(child, level + 1, childHidden);
       }
     };
     apply(root, this.getLevel(root), this.#isHiddenByCollapse(root));
+  }
+
+  // Use the same favicon fill as Essentials, without loading the page again.
+  #treeIcon(root) {
+    const tab = this.#representativeTab(root);
+    return tab?.zenStaticIcon || tab?.getAttribute("image");
+  }
+
+  #setTreeIcon(node, icon) {
+    if (
+      icon &&
+      (this.getParent(node) || node.hasAttribute("zen-tree-parent"))
+    ) {
+      node.style.setProperty("--zen-tree-icon", `url("${CSS.escape(icon)}")`);
+    } else {
+      node.style.removeProperty("--zen-tree-icon");
+    }
+  }
+
+  on_ZenTabIconChanged(event) {
+    const root = this.#nodeOf(event.target);
+    if (!root.hasAttribute("zen-tree-parent") || this.getParent(root)) {
+      return;
+    }
+    // The icon change notification precedes the image attribute update.
+    window.queueMicrotask(() => {
+      if (!root.isConnected || this.getParent(root)) {
+        return;
+      }
+      const icon = this.#treeIcon(root);
+      for (const node of [root, ...this.getDescendants(root)]) {
+        this.#setTreeIcon(node, icon);
+      }
+    });
   }
 
   #applyIndent(node, level) {
@@ -625,6 +665,7 @@ class nsZenTabTree extends nsZenDOMOperatedFeature {
     node.removeAttribute?.("zen-tree-collapsed");
     node.removeAttribute?.("zen-tree-hidden");
     node.style?.removeProperty("--zen-folder-indent");
+    node.style?.removeProperty("--zen-tree-icon");
     this.#updateTwisty(node);
   }
 
@@ -648,6 +689,76 @@ class nsZenTabTree extends nsZenDOMOperatedFeature {
       this.reindex(root);
     }
     this.#onTreeChanged(node);
+  }
+
+  #branchTabs(root) {
+    return [root, ...this.getDescendants(root)]
+      .flatMap(node => (this.#isSplitGroup(node) ? [...node.tabs] : [node]))
+      .filter(tab => tab.isConnected && !tab.closing);
+  }
+
+  on_popupshowing({ target: menu }) {
+    if (menu.id !== "tabContextMenu") {
+      return;
+    }
+    const tab = TabContextMenu.contextTab;
+    const root = this.#nodeOf(tab);
+    if (
+      !tab ||
+      tab.multiselected ||
+      !this.isTreeEligible(root) ||
+      !root.hasAttribute("zen-tree-parent")
+    ) {
+      return;
+    }
+
+    // Insert after Firefox arranges the menu, and remove these dynamic items
+    // before it can rearrange the next popup. Capture the clicked branch, not
+    // the selection: popuphidden clears TabContextMenu.contextTab.
+    const addAction = (id, anchor, action) => {
+      const item = document.createXULElement("menuitem");
+      item.id = `context_zen-${id}-tree`;
+      document.l10n.setAttributes(item, `tab-context-zen-${id}-tree`);
+      item.addEventListener("command", () => {
+        if (
+          root.isConnected &&
+          this.isTreeEligible(root) &&
+          this.getChildren(root).length
+        ) {
+          action(this.#branchTabs(root));
+        }
+      });
+      document.getElementById(anchor).after(item);
+      return item;
+    };
+    const close = addAction("close", "context_closeTab", tabs => {
+      if (
+        gBrowser.warnAboutClosingTabs(
+          tabs.length,
+          gBrowser.constructor.closingTabsEnum.MULTI_SELECTED
+        )
+      ) {
+        gBrowser.removeTabs(tabs);
+      }
+    });
+    const unloadable = t => t.linkedPanel && t.linkedBrowser?.isRemoteBrowser;
+    const unload = addAction("unload", "context_unloadTab", tabs => {
+      const loaded = tabs.filter(unloadable);
+      if (loaded.length) {
+        gBrowser.explicitUnloadTabs(loaded);
+      }
+    });
+    unload.disabled = !this.#branchTabs(root).some(unloadable);
+    // The popup can be outside the document's automatic translation roots.
+    document.l10n.translateElements([close, unload]).catch(console.error);
+    const cleanup = event => {
+      if (event.target === menu) {
+        menu.removeEventListener("popuphidden", cleanup);
+        close.remove();
+        unload.remove();
+      }
+    };
+    menu.addEventListener("popuphidden", cleanup);
   }
 
   on_TabOpen(event) {
@@ -857,6 +968,23 @@ class nsZenTabTree extends nsZenDOMOperatedFeature {
     this.#reparentFromNeighbor(node);
   }
 
+  // SessionStore can finish before Zen populates the workspace strips.
+  // gBrowser.tabs only exposes the active strip, and lazy tabs may never
+  // emit SSTabRestored until selected. Reconnect them when they become visible.
+  on_AfterWorkspacesSessionRestore() {
+    this.on_SSTabRestored();
+  }
+
+  on_ZenWorkspacesUIUpdate() {
+    if (
+      gBrowser.tabs.some(
+        tab => tab.hasAttribute("zen-tree-parent-id") && !this.getParent(tab)
+      )
+    ) {
+      this.on_SSTabRestored();
+    }
+  }
+
   on_SSWindowStateReady() {
     this.rebuildFromAttributes();
   }
@@ -871,7 +999,9 @@ class nsZenTabTree extends nsZenDOMOperatedFeature {
     this.#rebuildScheduled = true;
     window.setTimeout(() => {
       this.#rebuildScheduled = false;
-      this.rebuildFromAttributes();
+      if (!window.closed) {
+        this.rebuildFromAttributes();
+      }
     }, 0);
   }
 

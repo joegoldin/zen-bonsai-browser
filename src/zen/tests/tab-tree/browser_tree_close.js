@@ -96,3 +96,68 @@ add_task(async function test_close_subtree_closes_grandchildren() {
   await cleanupTabs(a, b, c);
   await SpecialPowers.popPrefEnv();
 });
+
+async function openTreeMenu(tab) {
+  const menu = document.getElementById("tabContextMenu");
+  const shown = BrowserTestUtils.waitForPopupEvent(menu, "shown");
+  EventUtils.synthesizeMouseAtCenter(
+    tab,
+    { type: "contextmenu", button: 2 },
+    window
+  );
+  await shown;
+}
+
+add_task(async function test_branch_context_commands() {
+  const outside = await addNormalTab();
+  const parent = await addNormalTab();
+  const child = await addNormalTab();
+  const leaf = await addNormalTab();
+  const menu = document.getElementById("tabContextMenu");
+  const closeId = "context_zen-close-tree";
+  const unloadId = "context_zen-unload-tree";
+  try {
+    gBrowser.selectedTab = outside;
+    gZenTabTree.nestTab(child, parent);
+    gZenTabTree.nestTab(leaf, child);
+    await openTreeMenu(leaf);
+    Assert.ok(!document.getElementById(closeId), "leaf has no tree actions");
+    const hidden = BrowserTestUtils.waitForPopupEvent(menu, "hidden");
+    menu.hidePopup();
+    await hidden;
+    gZenTabTree.setCollapsed(parent, true);
+    await openTreeMenu(parent);
+    const unload = document.getElementById(unloadId);
+    await TestUtils.waitForCondition(
+      () => unload.label === "Unload Tree",
+      "localized unload command"
+    );
+    Assert.ok(!unload.disabled, "Unload Tree is available");
+    menu.activateItem(unload);
+    await TestUtils.waitForCondition(
+      () => [parent, child, leaf].every(t => !t.linkedPanel),
+      "all three tabs unloaded"
+    );
+    Assert.ok(outside.linkedPanel, "unrelated tab remains loaded");
+    Assert.equal(gZenTabTree.getParent(leaf), child, "unload preserves links");
+    await openTreeMenu(parent);
+    Assert.ok(
+      document.getElementById(unloadId).disabled,
+      "already unloaded tree"
+    );
+    const close = document.getElementById(closeId);
+    await TestUtils.waitForCondition(
+      () => close.label === "Close Tree",
+      "localized close command"
+    );
+    menu.activateItem(close);
+    await TestUtils.waitForCondition(
+      () => [parent, child, leaf].every(t => !t.isConnected),
+      "closed the collapsed branch"
+    );
+    Assert.ok(outside.isConnected, "unrelated tab remains open");
+  } finally {
+    menu.hidePopup();
+    await cleanupTabs(leaf, child, parent, outside);
+  }
+});

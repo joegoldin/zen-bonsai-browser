@@ -60,3 +60,8 @@ zen-tab-sublabel =
         [zen-default-pinned-cmd] Separate from pinned tab
         *[other] { $tabSubtitle }
     }
+
+tab-context-zen-close-tree =
+    .label = Close Tree
+tab-context-zen-unload-tree =
+    .label = Unload Tree

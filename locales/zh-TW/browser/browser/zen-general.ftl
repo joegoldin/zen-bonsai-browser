@@ -43,8 +43,16 @@ pictureinpicture-minimize-btn =
     .aria-label = 最小化
     .tooltip = 最小化
 zen-panel-ui-gradient-generator-custom-color = 自訂顏色
-zen-copy-current-url-confirmation = 網址已複製到剪貼簿！
-zen-copy-current-url-as-markdown-confirmation = 已以Markdown格式複製當前網址！
+zen-copy-urls-confirmation =
+    { $count ->
+        [1] 已複製當前網址！
+       *[other] 已複製 { $count } 項網址！
+    }
+zen-copy-urls-as-markdown-confirmation =
+    { $count ->
+        [1] 已依Markdown格式複製當前網址！
+       *[other] 已依Markdown格式複製 { $count } 項網址！
+    }
 zen-general-cancel-label = 
     .label = 取消
 zen-general-confirm = 
@@ -56,9 +64,12 @@ zen-pinned-tab-edit-url-title = 修改釘選分頁的網址
 zen-pinned-tab-edit-url-label = 輸入要指定給此釘選分頁的網址：
 zen-tabs-renamed = 成功重新命名分頁！
 zen-background-tab-opened-toast = 新分頁已在背景開啟！
+zen-zoom-changed-toast = { NUMBER($percentage, style: "percent") }
 zen-workspace-renamed-toast = 成功重新命名工作區！
 zen-split-view-limit-toast = 無法加入更多分頁至分割畫面！
-zen-sidebar-drag-collapsed-toast = 側邊欄已隱藏！可使用<span>{$shortcut}</span>將它再次顯示。
+zen-shortcut-blocked-toast = 再次使用 <span>{ $shortcut }</span> 以 { $action }
+zen-shortcut-blocked-toast-default-action = 在 { -brand-short-name } 中生效
+zen-sidebar-drag-collapsed-toast = 側邊欄已隱藏！可使用<span>{ $shortcut }</span>將它再次顯示。
 zen-toggle-compact-mode-button = 
     .label = 緊湊模式
     .tooltiptext = 切換緊湊模式
@@ -109,14 +120,67 @@ zen-site-data-header-screenshot =
     .tooltiptext = 擷取螢幕
 zen-site-data-header-bookmark = 
     .tooltiptext = 將此頁加入書籤
+zen-browser-toolbar = 
+    .aria-label = 頁面工具列
+zen-browser-toolbar-url = 
+    .tooltiptext = 編輯位址
+zen-browser-toolbar-input = 
+    .aria-label = 位址
+    .placeholder = 輸入位址
+zen-browser-toolbar-portrait = 
+    .tooltiptext = 擷取畫面為畫框風格
+zen-browser-toolbar-screenshot = 
+    .tooltiptext = 拍攝畫面擷圖
+zen-browser-toolbar-capture = 
+    .aria-label = 畫框風格擷取
+zen-browser-toolbar-capture-plain = 
+    .tooltiptext = 素色背景
+zen-browser-toolbar-capture-hue = 
+    .aria-label = 背景色彩
+zen-browser-toolbar-capture-desktop = 
+    .tooltiptext = 系統桌面背景
+zen-browser-toolbar-capture-copy = 
+    .label = 擷取畫面為畫框風格
+zen-browser-toolbar-capture-copied-toast = 已複製擷圖於剪貼簿！
+zen-browser-toolbar-menu-copy-url = 
+    .label = 複製網址
+    .accesskey = C
+zen-browser-toolbar-menu-manage-extensions = 
+    .label = 管理擴充套件
+    .accesskey = M
+zen-browser-toolbar-menu-show-full-url = 
+    .label = 顯示完整網址
+    .accesskey = S
+zen-browser-toolbar-menu-hide-full-url = 
+    .label = 隱藏網址
+    .accesskey = U
+zen-browser-toolbar-console = 
+    .tooltiptext = 開啟網頁主控台
+zen-browser-toolbar-network = 
+    .tooltiptext = 開啟網路監控器
+zen-browser-toolbar-inspector = 
+    .tooltiptext = 開啓檢測器
+zen-browser-toolbar-site-info = 
+    .tooltiptext = 頁面資訊
+zen-browser-toolbar-rearrange = 
+    .tooltiptext = 拖曳以重新排列
+zen-browser-toolbar-layout = 
+    .tooltiptext = 分割畫面
+zen-browser-toolbar-unsplit = 
+    .tooltiptext = 關閉分頁
 zen-urlbar-copy-url-button = 
     .tooltiptext = 複製網址
 zen-site-data-setting-site-protection = 追蹤器保護
+zen-site-data-setting-developer-mode = 開發者模式
 
 # Section: Feature callouts
 
 zen-site-data-panel-feature-callout-title = 擴充套件、權限管理與其他功能的新家
 zen-site-data-panel-feature-callout-subtitle = 按這個圖示來管理網站設定、查看安全性資訊、存取擴充套件與執行基本動作。
+zen-developer-mode-callout-title = 已對此網站啟用開發者模式
+zen-developer-mode-callout-subtitle = 此工作列會在出現於本地網站。您可以在頁面資訊面版決定是否要關閉此工作列。
+zen-developer-mode-callout-disable = 在此網站關閉
+zen-developer-mode-callout-keep = 保持開啟
 zen-open-link-in-glance = 
     .label = 在 Glance 內開啟連結
     .accesskey = G
@@ -139,3 +203,24 @@ zen-window-sync-migration-dialog-learn-more = 了解更多
 zen-window-sync-migration-dialog-accept = 明白了
 zen-appmenu-new-blank-window = 
     .label = 開新簡白視窗
+zen-appmenu-new-little-window = 
+    .label = 開新Little Zen視窗
+zen-little-window-open-in-space = 開啟至 <b data-l10n-name="space">{ $space }</b> 工作區
+zen-little-window-open-in-new-window = 開啟至 { -brand-short-name } 
+zen-little-window-choose-space = 
+    .tooltiptext = 選擇工作區
+zen-little-window-title = Little Zen
+zen-little-window-intro-title = 正在使用 <i data-l10n-name="name">Little Zen</i> 中
+zen-little-window-intro-description = 點擊"開啟至…"來將此頁面移到完整視窗，或使用 { $shortcut } 直接關閉
+zen-little-window-shortcut-notice-title = 
+    .value = 這組快捷鍵讓您能在任何程式都能開啟Little { -brand-short-name }
+zen-little-window-shortcut-notice-title-key = 
+    .value = 在任何程式中皆可使用 { $shortcut } 來開啟 Little { -brand-short-name } 
+zen-little-window-shortcut-notice-description = 
+    .value = 您可以現在就關閉這項功能，或是稍後在設定裡關閉
+zen-little-window-shortcut-notice-turn-off = 
+    .label = 關閉
+zen-little-window-shortcut-notice-dismiss = 
+    .label = 稍後再說
+zen-little-window-download-source = 
+    .value = 來自 { $host }

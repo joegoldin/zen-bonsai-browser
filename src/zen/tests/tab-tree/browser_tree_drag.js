@@ -31,3 +31,50 @@ add_task(async function test_drop_quick_nests_multiselection() {
 
   await cleanupTabs(parent, a, b);
 });
+
+add_task(async function test_indicator_tracks_nest_then_reorder() {
+  const target = await addNormalTab();
+  const dragged = await addNormalTab();
+  const dnd = gBrowser.tabContainer.tabDragAndDrop;
+  try {
+    const rect = target.getBoundingClientRect();
+    dragged._dragData = { movingTabsSet: new Set([dragged]) };
+    const over = clientY =>
+      dnd._handle_tabDragOverToSplit({
+        target,
+        clientX: rect.left + rect.width * 0.6,
+        clientY,
+        dataTransfer: {
+          mozItemCount: 1,
+          mozTypesAt: () => ["application/x-moz-tabbrowser-tab"],
+          mozGetDataAt: () => dragged,
+        },
+      });
+    dnd._placeDropIndicator({
+      left: rect.left,
+      width: rect.width,
+      top: rect.top,
+    });
+    const indicator = gZenPinnedTabManager.dragIndicator;
+    over(rect.top + rect.height / 2);
+    Assert.ok(target.hasAttribute("zen-tree-nest-target"), "hover nests");
+    Assert.lessOrEqual(
+      Math.abs(indicator.getBoundingClientRect().top - rect.bottom),
+      1,
+      "nest line sits below target without adding two offsets"
+    );
+    over(rect.top + 1);
+    Assert.ok(!target.hasAttribute("zen-tree-nest-target"), "edge reorders");
+    Assert.lessOrEqual(
+      Math.abs(indicator.getBoundingClientRect().top - rect.top),
+      1,
+      "no stale nest offset when reordering"
+    );
+  } finally {
+    dnd._clearDragOverNest();
+    dnd._clearDragOverReorder();
+    gZenPinnedTabManager.removeTabContainersDragoverClass();
+    delete dragged._dragData;
+    await cleanupTabs(dragged, target);
+  }
+});

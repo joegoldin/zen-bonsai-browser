@@ -85,7 +85,8 @@ let
   # tree-style-tabs fork and increments for fork-only fixes between upstream
   # releases. It names the store path and the reported application version; the
   # Firefox base is read from surfer.json and stays correct on its own.
-  zen-version = "1.26t-bonsai.1";
+  zen-version = "1.26b-bonsai.2";
+  app-versions = builtins.fromJSON (builtins.readFile "${zen-src}/scripts/bonsai_versions.json");
 in
 {
   inherit
@@ -176,8 +177,7 @@ in
 
     python $scripts/update_service_dumps.py
 
-    for file in browser/config/version.txt browser/config/version_display.txt; do
-      echo "${zen-version}" > $file
-    done
+    echo "${app-versions.${zen-version} or zen-version}" > browser/config/version.txt
+    echo "${zen-version}" > browser/config/version_display.txt
   '';
 }

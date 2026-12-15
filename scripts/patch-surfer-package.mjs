@@ -158,11 +158,36 @@ export function patchSurferWindowsPaths(source) {
   );
 }
 
+// Keep the visible version unchanged. The installed updater compares both the
+// application's version.txt and the MAR header against its own version.
+export function patchAppVersion(source, before, after) {
+  const mapped = `require(process.cwd() + "/scripts/bonsai_versions.json")[version] ?? version`;
+  const original = before + "version" + after;
+  const replacement = before + mapped + after;
+  const matches =
+    source.split(original).length + source.split(replacement).length - 2;
+  if (matches !== 1) {
+    throw new Error("Expected one Surfer version assignment");
+  }
+  return source.replace(original, replacement);
+}
+
 if (
   process.argv[1] &&
   resolve(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
   const require = createRequire(import.meta.url);
+  for (const [file, before, after] of [
+    ["build", "'browser/config/version.txt'), ", ");"],
+    ["package", "MOZ_PRODUCT_VERSION: ", ","],
+  ]) {
+    const path = require.resolve(
+      `@zen-browser/surfer/dist/commands/${file}.js`,
+    );
+    const source = readFileSync(path, "utf8");
+    const patched = patchAppVersion(source, before, after);
+    if (patched !== source) writeFileSync(path, patched);
+  }
   const target =
     require.resolve("@zen-browser/surfer/dist/commands/package.js");
   const source = readFileSync(target, "utf8");

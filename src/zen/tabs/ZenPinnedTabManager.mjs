@@ -626,12 +626,18 @@ class nsZenPinnedTabManager extends nsZenDOMOperatedFeature {
                   data-l10n-args="{&quot;isEssential&quot;:&quot;&quot;}"
                   hidden="true">
               <menupopup>
-                <menuitem id="context_zen-replace-pinned-url-with-current"
-                          data-lazy-l10n-id="tab-context-zen-replace-pinned-url-with-current"
-                          data-l10n-args="{&quot;isEssential&quot;:&quot;&quot;}"/>
                 <menuitem id="context_zen-edit-pinned-url"
                           data-lazy-l10n-id="tab-context-zen-edit-pinned-url"
                           command="cmd_zenEditPinnedUrl"/>
+                <menuitem id="context_zen-replace-pinned-url-with-current"
+                          data-lazy-l10n-id="tab-context-zen-replace-pinned-url-with-current"
+                          data-l10n-args="{&quot;isEssential&quot;:&quot;&quot;}"/>
+                <menuitem id="context_zen-pinned-url" disabled="true"/>
+                <menuseparator/>
+                <menuitem id="context_zen-pinned-url-description"
+                          disabled="true"
+                          data-lazy-l10n-id="tab-context-zen-pinned-url-description"
+                          data-l10n-args="{&quot;isEssential&quot;:&quot;&quot;}"/>
               </menupopup>
             </menu>
             <menuitem id="context_zen-reset-pinned-tab"
@@ -713,18 +719,28 @@ class nsZenPinnedTabManager extends nsZenDOMOperatedFeature {
     const zenReplacePinnedUrl = document.getElementById(
       "context_zen-replace-pinned-url-with-current"
     );
+    const zenPinnedUrl = document.getElementById("context_zen-pinned-url");
+    const zenPinnedUrlDescription = document.getElementById(
+      "context_zen-pinned-url-description"
+    );
     [zenResetPinnedTab, zenEditPinnedPage].forEach(element => {
       element.hidden = !isVisible;
     });
-    [zenResetPinnedTab, zenEditPinnedPage, zenReplacePinnedUrl].forEach(
-      element => {
-        document.l10n.setArgs(element, { isEssential });
-      }
-    );
+    [
+      zenResetPinnedTab,
+      zenEditPinnedPage,
+      zenReplacePinnedUrl,
+      zenPinnedUrlDescription,
+    ].forEach(element => {
+      document.l10n.setArgs(element, { isEssential });
+    });
     zenReplacePinnedUrl.disabled = this.#isPinnedUrl(
       contextTab,
       contextTab.linkedBrowser?.currentURI?.spec
     );
+    const pinnedUrlLabel = this.#pinnedUrlLabel(contextTab);
+    zenPinnedUrl.hidden = !pinnedUrlLabel;
+    zenPinnedUrl.label = pinnedUrlLabel;
     zenAddEssential.hidden =
       isEssential || contextTab.group?.hasAttribute("split-view-group");
     document.l10n
@@ -973,6 +989,20 @@ class nsZenPinnedTabManager extends nsZenDOMOperatedFeature {
     this.pinHasChangedUrl(tab);
   }
 
+  #pinnedUrlLabel(tab) {
+    const url =
+      tab._zenPinnedInitialState?.entry?.url ||
+      tab.linkedBrowser?.currentURI?.spec;
+    if (!url) {
+      return "";
+    }
+    const trimmed = BrowserUIUtils.trimURL(url);
+    const maxLength = 64;
+    return trimmed.length > maxLength
+      ? `${trimmed.slice(0, maxLength - 1)}…`
+      : trimmed;
+  }
+
   // Ignores the fragment, so in-page anchors still count as the pinned page.
   #isPinnedUrl(tab, url) {
     const pinUrl = tab._zenPinnedInitialState?.entry?.url;
@@ -1148,7 +1178,7 @@ class nsZenPinnedTabManager extends nsZenDOMOperatedFeature {
       } else {
         top = Math.round(rect.top) + "px";
       }
-      if (indicator.style.top !== top) {
+      if (indicator.style.getPropertyValue("--indicator-top") !== top) {
         shouldPlayHapticFeedback = true;
       }
       indicator.setAttribute("orientation", "horizontal");
@@ -1160,7 +1190,7 @@ class nsZenPinnedTabManager extends nsZenDOMOperatedFeature {
         "--indicator-width",
         rect.width - separation + "px"
       );
-      indicator.style.top = top;
+      indicator.style.setProperty("--indicator-top", top);
       indicator.style.removeProperty("left");
     } else {
       const separation = 8;

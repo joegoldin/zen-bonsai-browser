@@ -52,7 +52,17 @@ of appending it to a flat list. A twisty appears on any tab with children and
 collapses the subtree. The structure is written into the session as
 `zen-tree-id` and `zen-tree-parent-id`, so it survives a restart rather than
 being rebuilt from heuristics. Middle-drag selects and closes across a subtree.
-Lives in `src/zen/tab-tree`, with mochitests in `src/zen/tests/tab-tree`.
+
+Right-click a parent tab to **Close Tree** or **Unload Tree**, including
+collapsed descendants. Unloading frees memory without removing the tabs or
+changing their relationships.
+
+In **Zen Bonsai Settings → Tree Style Tabs**, choose vertical lines, elbows
+or rounded connectors. You can also tint a tree using its parent tab’s icon.
+Both options are off by default. You can change the same settings under
+**Settings → Appearance → Tree-style tabs**.
+
+Implementation: `src/zen/tab-tree`. Browser tests: `src/zen/tests/tab-tree`.
 
 The same public tabs in clean Bonsai profiles, with matching window and sidebar
 sizes:

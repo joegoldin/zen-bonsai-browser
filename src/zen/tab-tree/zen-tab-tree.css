@@ -129,3 +129,54 @@ tab-group[split-view-group][zen-tree-nest-target] {
   box-shadow: none !important;
   outline: none !important;
 }
+
+/* Draw in the indentation gutter so guides never change the drop geometry. */
+@media (-moz-pref("zen.tab-tree.guides", "lines")),
+  (-moz-pref("zen.tab-tree.guides", "elbows")),
+  (-moz-pref("zen.tab-tree.guides", "rounded")) {
+  :root[zen-sidebar-expanded="true"] #tabbrowser-tabs [zen-tree-parent-id] {
+    position: relative;
+  }
+
+  :root[zen-sidebar-expanded="true"] #tabbrowser-tabs [zen-tree-parent-id]::before {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    inset-inline-start: calc(-1 * var(--zen-space-6));
+    inset-block: 0;
+    width: var(--zen-size-6);
+    opacity: var(--zen-opacity-45);
+    border-inline-start: 1px solid currentColor;
+  }
+}
+
+@media (-moz-pref("zen.tab-tree.guides", "elbows")),
+  (-moz-pref("zen.tab-tree.guides", "rounded")) {
+  :root[zen-sidebar-expanded="true"] #tabbrowser-tabs [zen-tree-parent-id]::before {
+    inset-block-end: 50%;
+    border-block-end: 1px solid currentColor;
+  }
+}
+
+@media (-moz-pref("zen.tab-tree.guides", "rounded")) {
+  :root[zen-sidebar-expanded="true"] #tabbrowser-tabs [zen-tree-parent-id]::before {
+    border-end-start-radius: var(--zen-border-radius-6);
+  }
+}
+
+@media (-moz-pref("zen.tab-tree.colorize")) and (forced-colors: none) {
+  #tabbrowser-tabs :is([zen-tree-parent], [zen-tree-parent-id]) .tab-background {
+    overflow: hidden;
+    position: relative;
+
+    &::after {
+      content: "";
+      position: absolute;
+      pointer-events: none;
+      inset: -50%;
+      background: var(--zen-tree-icon, none) center / contain repeat;
+      filter: blur(20px);
+      opacity: var(--zen-opacity-30);
+    }
+  }
+}

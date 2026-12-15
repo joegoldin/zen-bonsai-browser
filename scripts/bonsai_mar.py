@@ -20,6 +20,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 CERTIFICATE = ROOT / "build/signing/public_key.der"
+# The public tag follows Zen. Firefox sorts 1.26b before the shipped 1.26t,
+# so the compiled app and its signed updates need a distinct ordered version.
+try:
+    APP_VERSIONS = json.loads(Path(__file__).with_name("bonsai_versions.json").read_text())
+except (OSError, ValueError) as error:
+    raise RuntimeError("Cannot read Bonsai application version mappings") from error
 NICKNAME = "bonsai-mar"
 BUNDLE_SCHEMA = "zen-bonsai-update-bundle-v1"
 TARGETS = {
@@ -78,6 +84,10 @@ def make_database(workspace, certificate):
     return location
 
 
+def app_version(version):
+    return APP_VERSIONS.get(version, version)
+
+
 def information(signmar, archive):
     output = run(str(signmar), "-T", str(archive)).decode("utf-8", errors="replace")
     signatures = re.findall(r"Signature block found with (\d+) signature", output)
@@ -92,7 +102,7 @@ def verify(signmar, archive, certificate, channel, version):
     signatures, actual_channel, actual_version = information(signmar, archive)
     if signatures != ["1"]:
         raise MarError("Expected exactly one MAR signature")
-    if actual_channel != channel or actual_version != version:
+    if actual_channel != channel or actual_version != app_version(version):
         raise MarError("MAR channel or version does not match the release")
     # This database contains only the public trust root, never a private key.
     with private_workspace() as workspace:
@@ -116,7 +126,7 @@ def sign(signmar, archive, output, certificate, key, channel, version):
     signatures, actual_channel, actual_version = information(signmar, archive)
     if signatures and signatures != ["0"]:
         raise MarError("Input MAR is already signed")
-    if actual_channel != channel or actual_version != version:
+    if actual_channel != channel or actual_version != app_version(version):
         raise MarError("MAR channel or version does not match the release")
 
     with private_workspace() as workspace:
@@ -244,7 +254,7 @@ def build_bundle(signmar, artifacts, output, channel, version, certificate=CERTI
             validate_update_endpoint(application)
             build = configparser.ConfigParser(interpolation=None)
             build.read(inputs["platform.ini"])
-            if application.get("App", "Version", fallback="") != version:
+            if application.get("App", "Version", fallback="") != app_version(version):
                 raise MarError(
                     f"{platform} application version does not match the release"
                 )
@@ -281,7 +291,7 @@ def build_bundle(signmar, artifacts, output, channel, version, certificate=CERTI
                     {
                         "type": "minor",
                         "displayVersion": version,
-                        "appVersion": version,
+                        "appVersion": app_version(version),
                         "platformVersion": milestone,
                         "buildID": build_id,
                     },
@@ -390,7 +400,7 @@ def bundle_contents(bundle, channel, version):
             ):
                 raise MarError("Unexpected update XML structure")
             if (
-                update.get("appVersion") != version
+                update.get("appVersion") != app_version(version)
                 or update.get("displayVersion") != version
                 or not re.fullmatch(r"[0-9]{14}", update.get("buildID", ""))
             ):

@@ -27,6 +27,14 @@ class BuildIdentityTests(unittest.TestCase):
     def test_matching_executable_and_metadata(self):
         self.assertEqual(self.validate()["build_id"], "20261109175329")
 
+    def test_stable_display_version_requires_the_ordered_app_version(self):
+        output = self.output.replace("1.25t-bonsai.1", "1.26b-bonsai.2")
+        self.application["App"]["Version"] = "1.26.0b-bonsai.2"
+        self.assertEqual(self.validate(output)["version"], "1.26b-bonsai.2")
+        self.application["App"]["Version"] = "1.26b-bonsai.2"
+        with self.assertRaisesRegex(BuildIdentityError, "version"):
+            self.validate(output)
+
     def test_actual_shipping_regeneration_regression(self):
         with self.assertRaisesRegex(BuildIdentityError, "build IDs"):
             self.validate("Mozilla Zen 1.25t-bonsai.1 20261109164920 20261109164920")
