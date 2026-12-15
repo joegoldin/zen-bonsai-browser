@@ -62,7 +62,10 @@ test("update publication maintains its HTTP client without replacing released ve
 });
 
 
-test("Nix builds supply the Firefox version independently of the Bonsai version", () => {
+test("Nix exports the Firefox version to mach configure", () => {
   const recipe = readFileSync(new URL("../../nix/package.nix", import.meta.url), "utf8");
-  assert.match(recipe, /ZEN_FIREFOX_VERSION\s*=\s*zen-browser-src\.firefox-version\s*;/);
+  assert.match(
+    recipe,
+    /env\s*=\s*\(old\.env or \{\s*\}\)\s*\/\/\s*\{[^}]*ZEN_FIREFOX_VERSION\s*=\s*zen-browser-src\.firefox-version\s*;/,
+  );
 });

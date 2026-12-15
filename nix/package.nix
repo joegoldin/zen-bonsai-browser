@@ -80,9 +80,11 @@ assert lib.assertMsg (
   && !(lib.elem "--enable-updater" base.configureFlags)
 ) "Zen Bonsai Nix builds must keep the in-app updater disabled";
 base.overrideAttrs (old: {
-  # Surfer exports this itself, but buildMozillaMach does not run Surfer.
-  # Add-on updates and browser.runtime.getBrowserInfo need Firefox, not Bonsai.
-  ZEN_FIREFOX_VERSION = zen-browser-src.firefox-version;
+  # With structured attributes, only env exports the Firefox version to
+  # mach configure. Surfer normally sets it, but buildMozillaMach skips Surfer.
+  env = (old.env or { }) // {
+    ZEN_FIREFOX_VERSION = zen-browser-src.firefox-version;
+  };
 
   # Firefox checks system NSS against the version in its source tree. Build
   # that copy and its matching NSPR so Firefox bumps don't need a second pin.
