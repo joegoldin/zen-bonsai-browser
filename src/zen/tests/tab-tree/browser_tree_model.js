@@ -59,12 +59,12 @@ add_task(async function test_tree_appearance() {
     );
     EventUtils.synthesizeMouseAtCenter(twisty, {});
     Assert.ok(
-      child.hasAttribute("zen-tree-hidden"),
-      "twisty collapses tinted tree"
+      !child.getClientRects().length,
+      "twisty removes the tinted child from layout"
     );
     EventUtils.synthesizeMouseAtCenter(twisty, {});
     Assert.ok(
-      !child.hasAttribute("zen-tree-hidden"),
+      child.getClientRects().length,
       "twisty reopens tinted tree"
     );
     await SpecialPowers.pushPrefEnv({

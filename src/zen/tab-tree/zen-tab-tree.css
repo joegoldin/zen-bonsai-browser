@@ -2,8 +2,9 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
-.tabbrowser-tab[zen-tree-hidden],
-tab-group[split-view-group][zen-tree-hidden] {
+/* Outrank the vertical strip's #tabbrowser-tabs .tabbrowser-tab display rule. */
+#tabbrowser-tabs .tabbrowser-tab[zen-tree-hidden],
+#tabbrowser-tabs tab-group[split-view-group][zen-tree-hidden] {
   display: none !important;
 }
 
@@ -173,13 +174,7 @@ tab-group[split-view-group][zen-tree-nest-target] {
 }
 
 @media (-moz-pref("zen.tab-tree.colorize")) and (forced-colors: none) {
-  #tabbrowser-tabs :is([zen-tree-parent], [zen-tree-parent-id]) .tab-content {
-    z-index: 1;
-  }
-
   #tabbrowser-tabs :is([zen-tree-parent], [zen-tree-parent-id]) .tab-background {
-    /* A positioned background otherwise intercepts clicks on the twisty. */
-    pointer-events: none;
     overflow: hidden;
     position: relative;
     --tree-shift: 0;

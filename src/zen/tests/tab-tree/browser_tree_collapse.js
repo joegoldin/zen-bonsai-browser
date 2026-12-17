@@ -15,6 +15,8 @@ add_task(async function test_collapse_hides_descendants() {
   ok(parent.hasAttribute("zen-tree-collapsed"), "collapsed attribute set");
   ok(child.hasAttribute("zen-tree-hidden"), "child hidden");
   ok(grandchild.hasAttribute("zen-tree-hidden"), "grandchild hidden");
+  is(getComputedStyle(child).display, "none", "child takes no space");
+  is(getComputedStyle(grandchild).display, "none", "grandchild takes no space");
 
   gZenTabTree.setCollapsed(parent, false);
   ok(!parent._zenTreeCollapsed, "parent expanded");
